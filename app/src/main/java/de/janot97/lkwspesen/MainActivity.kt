@@ -1,6 +1,7 @@
 package de.janot97.lkwspesen
 
 import android.content.ContentValues
+import android.content.ClipData
 import androidx.core.content.FileProvider
 import java.io.File
 import android.content.Intent
@@ -261,8 +262,10 @@ class MainActivity : AppCompatActivity() {
                                             putExtra(Intent.EXTRA_SUBJECT, subject)
                                             putExtra(Intent.EXTRA_TEXT, body)
                                             putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newUri(contentResolver, "Spesenabrechnung", uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
+                                        Toast.makeText(this@MainActivity, "PDF erstellt. Bitte E-Mail-App auswählen.", Toast.LENGTH_SHORT).show()
                                         startActivity(Intent.createChooser(send, "PDF-Abrechnung versenden"))
                                     } catch (e: Exception) {
                                         pdfWebView.destroy()
