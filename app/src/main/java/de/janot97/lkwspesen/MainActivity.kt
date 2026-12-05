@@ -1,6 +1,7 @@
 package de.janot97.lkwspesen
 
 import android.content.ContentValues
+import android.database.Cursor
 import android.content.ClipData
 import androidx.core.content.FileProvider
 import java.io.File
@@ -301,26 +302,32 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun saveBackup(json: String) {
             try {
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, "lkw-spesen-daten.json")
-                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        put(MediaStore.Downloads.RELATIVE_PATH, "Download")
-                        put(MediaStore.Downloads.IS_PENDING, 1)
+                val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                val projection = arrayOf(android.provider.MediaStore.MediaColumns._ID)
+                val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+                val args = arrayOf("lkw-spesen-daten.json", "Download/")
+                var existingUri: Uri? = null
+                contentResolver.query(collection, projection, selection, args, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
+                        existingUri = Uri.withAppendedPath(collection, id.toString())
                     }
                 }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: throw IllegalStateException("Datei konnte nicht angelegt werden")
-                contentResolver.openOutputStream(uri)?.use { stream ->
+                val uri = existingUri ?: run {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, "lkw-spesen-daten.json")
+                        put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                        put(MediaStore.Downloads.RELATIVE_PATH, "Download/")
+                    }
+                    contentResolver.insert(collection, values)
+                        ?: throw IllegalStateException("Datei konnte nicht angelegt werden")
+                }
+                contentResolver.openOutputStream(uri, "wt")?.use { stream ->
                     OutputStreamWriter(stream, Charsets.UTF_8).use { it.write(json) }
                 } ?: throw IllegalStateException("Datei konnte nicht geschrieben werden")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                    contentResolver.update(uri, done, null, null)
-                }
-                runOnUiThread { Toast.makeText(this@MainActivity, "Sicherung im Ordner Downloads gespeichert.", Toast.LENGTH_LONG).show() }
             } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this@MainActivity, "Sicherung fehlgeschlagen: ${e.message}", Toast.LENGTH_LONG).show() }
+                android.util.Log.e("LkwSpesen", "Automatische JSON-Sicherung fehlgeschlagen", e)
+                runOnUiThread { Toast.makeText(this@MainActivity, "JSON-Sicherung fehlgeschlagen: ${e.message}", Toast.LENGTH_LONG).show() }
             }
         }
     }
