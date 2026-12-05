@@ -158,6 +158,7 @@ function initRateSelectors(){['rateUnder24','rateFull24'].forEach((id,index)=>{l
 applyTheme(localStorage.getItem('truckAppTheme')||'light');
 initRateSelectors();calculate();render();
 function applyTheme(theme){const dark=theme==='dark';document.body.classList.toggle('dark-theme',dark);const b=$('themeToggle');if(b){b.textContent=dark?'☀️ Hell':'🌙 Dunkel';b.setAttribute('aria-label',dark?'Zum Hellmodus wechseln':'Zum Dunkelmodus wechseln')}localStorage.setItem('truckAppTheme',dark?'dark':'light')}
-function toggleMainMenu(){let panel=$('mainMenuPanel'),button=$('menuToggle'),opening=panel.classList.contains('hidden');panel.classList.toggle('hidden');button.setAttribute('aria-expanded',String(opening));button.textContent=opening?'✕ Menü schließen':'☰ Menü';if(opening)showMenuPage('home');}\nfunction showMenuPage(page){$('menuHome').classList.toggle('hidden',page!=='home');['settings','pdf','vacation','backup'].forEach(p=>$('menuPage-'+p).classList.toggle('hidden',p!==page));}
+function toggleMainMenu(){let panel=$('mainMenuPanel'),button=$('menuToggle'),opening=panel.classList.contains('hidden');panel.classList.toggle('hidden');button.setAttribute('aria-expanded',String(opening));button.textContent=opening?'✕ Menü schließen':'☰ Menü';if(opening)showMenuPage('home');}
+function showMenuPage(page){$('menuHome').classList.toggle('hidden',page!=='home');['settings','pdf','vacation','backup'].forEach(p=>$('menuPage-'+p).classList.toggle('hidden',p!==page));}
 function toggleTheme(){applyTheme(document.body.classList.contains('dark-theme')?'light':'dark')}
 </script></body></html>
