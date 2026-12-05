@@ -147,7 +147,7 @@ class MainActivity : AppCompatActivity() {
         fun emailReport(subject: String, body: String) {
             runOnUiThread {
                 try {
-                    val pdfFile = File(cacheDir, "Lkw-Spesen-\${System.currentTimeMillis()}.pdf")
+                    val pdfFile = File(cacheDir, "Lkw-Spesen-${System.currentTimeMillis()}.pdf")
                     val adapter = webView.createPrintDocumentAdapter("Lkw-Spesen-Abrechnung")
                     val attributes = PrintAttributes.Builder()
                         .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
@@ -166,7 +166,7 @@ class MainActivity : AppCompatActivity() {
                                                 try {
                                                     descriptor.close()
                                                     val uri = FileProvider.getUriForFile(this@MainActivity,
-                                                        "\${packageName}.fileprovider", pdfFile)
+                                                        "${packageName}.fileprovider", pdfFile)
                                                     val send = Intent(Intent.ACTION_SEND).apply {
                                                         type = "application/pdf"
                                                         putExtra(Intent.EXTRA_SUBJECT, subject)
@@ -177,24 +177,24 @@ class MainActivity : AppCompatActivity() {
                                                     }
                                                     startActivity(Intent.createChooser(send, "PDF-Abrechnung per E-Mail versenden"))
                                                 } catch (e: Exception) {
-                                                    Toast.makeText(this@MainActivity, "PDF konnte nicht angehängt werden: \${e.message}", Toast.LENGTH_LONG).show()
+                                                    Toast.makeText(this@MainActivity, "PDF konnte nicht angehängt werden: ${e.message}", Toast.LENGTH_LONG).show()
                                                 }
                                             }
                                             override fun onWriteFailed(error: CharSequence?) {
                                                 try { descriptor.close() } catch (_: Exception) {}
-                                                Toast.makeText(this@MainActivity, "PDF-Erstellung fehlgeschlagen: \${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(this@MainActivity, "PDF-Erstellung fehlgeschlagen: ${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
                                             }
                                         })
                                 } catch (e: Exception) {
-                                    Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: \${e.message}", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
                                 }
                             }
                             override fun onLayoutFailed(error: CharSequence?) {
-                                Toast.makeText(this@MainActivity, "PDF-Layout fehlgeschlagen: \${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this@MainActivity, "PDF-Layout fehlgeschlagen: ${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
                             }
                         }, Bundle())
                 } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "E-Mail konnte nicht vorbereitet werden: \${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "E-Mail konnte nicht vorbereitet werden: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
