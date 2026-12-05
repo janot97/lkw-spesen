@@ -179,7 +179,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun emailReport(subject: String, body: String, reportHtml: String, css: String) {
+        fun emailReport(subject: String, body: String, reportHtml: String, css: String, fileName: String) {
             runOnUiThread {
                 Toast.makeText(this@MainActivity, "PDF wird erstellt …", Toast.LENGTH_SHORT).show()
                 try {
@@ -255,7 +255,8 @@ class MainActivity : AppCompatActivity() {
                                             page.canvas.restore()
                                             document.finishPage(page)
                                         }
-                                        val pdfFile = File(cacheDir, "Lkw-Spesen-${System.currentTimeMillis()}.pdf")
+                                        val safeFileName = fileName.replace(Regex("[^A-Za-z0-9_-]"), "-").trim('-').ifBlank { "Spesen-Abrechnung" }
+                                        val pdfFile = File(cacheDir, "$safeFileName.pdf")
                                         pdfFile.outputStream().use { document.writeTo(it) }
                                         document.close()
                                         rootContainer.removeView(pdfWebView)
