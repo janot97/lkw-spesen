@@ -1,6 +1,14 @@
 package de.janot97.lkwspesen
 
 import android.content.ContentValues
+import android.content.ClipData
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import androidx.core.content.FileProvider
+import java.io.File
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -97,7 +105,8 @@ class MainActivity : AppCompatActivity() {
                 filePathCallback = callback
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/json"
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
                 }
                 filePicker.launch(intent)
                 return true
@@ -114,7 +123,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (::webView.isInitialized) {
             webView.postDelayed({
-                webView.evaluateJavascript("document.body.classList.remove('printing')", null)
+                webView.evaluateJavascript("document.body.classList.remove('printing'); if(window.refreshDefaultEntryDate) window.refreshDefaultEntryDate();", null)
             }, 500)
         }
     }
@@ -131,6 +140,62 @@ class MainActivity : AppCompatActivity() {
                 val printManager = getSystemService(PRINT_SERVICE) as PrintManager
                 val adapter = webView.createPrintDocumentAdapter("Lkw-Spesen-Abrechnung")
                 printManager.print("Lkw-Spesen-Abrechnung", adapter, PrintAttributes.Builder().build())
+            }
+        }
+
+        @JavascriptInterface
+        fun emailReport(subject: String, body: String) {
+            runOnUiThread {
+                try {
+                    val pdfFile = File(cacheDir, "Lkw-Spesen-\${System.currentTimeMillis()}.pdf")
+                    val adapter = webView.createPrintDocumentAdapter("Lkw-Spesen-Abrechnung")
+                    val attributes = PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                        .build()
+                    adapter.onLayout(null, attributes, CancellationSignal(),
+                        object : PrintDocumentAdapter.LayoutResultCallback() {
+                            override fun onLayoutFinished(info: PrintDocumentInfo, changed: Boolean) {
+                                try {
+                                    val descriptor = ParcelFileDescriptor.open(pdfFile,
+                                        ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or ParcelFileDescriptor.MODE_READ_WRITE)
+                                    adapter.onWrite(arrayOf(PageRange.ALL_PAGES), descriptor, CancellationSignal(),
+                                        object : PrintDocumentAdapter.WriteResultCallback() {
+                                            override fun onWriteFinished(pages: Array<PageRange>) {
+                                                try {
+                                                    descriptor.close()
+                                                    val uri = FileProvider.getUriForFile(this@MainActivity,
+                                                        "\${packageName}.fileprovider", pdfFile)
+                                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                                        type = "application/pdf"
+                                                        putExtra(Intent.EXTRA_SUBJECT, subject)
+                                                        putExtra(Intent.EXTRA_TEXT, body)
+                                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                                        clipData = ClipData.newUri(contentResolver, "PDF-Abrechnung", uri)
+                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    }
+                                                    startActivity(Intent.createChooser(send, "PDF-Abrechnung per E-Mail versenden"))
+                                                } catch (e: Exception) {
+                                                    Toast.makeText(this@MainActivity, "PDF konnte nicht angehängt werden: \${e.message}", Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                            override fun onWriteFailed(error: CharSequence?) {
+                                                try { descriptor.close() } catch (_: Exception) {}
+                                                Toast.makeText(this@MainActivity, "PDF-Erstellung fehlgeschlagen: \${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
+                                            }
+                                        })
+                                } catch (e: Exception) {
+                                    Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: \${e.message}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            override fun onLayoutFailed(error: CharSequence?) {
+                                Toast.makeText(this@MainActivity, "PDF-Layout fehlgeschlagen: \${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
+                            }
+                        }, Bundle())
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "E-Mail konnte nicht vorbereitet werden: \${e.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
 
