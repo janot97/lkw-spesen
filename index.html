@@ -67,7 +67,7 @@ body.dark-theme .card h2:after{background:#ed3948}
 @media print{body.dark-theme{background:#fff;color:#111}body.dark-theme .card{background:#fff;color:#111}}
 </style><meta name="application-name" content="Lkw Spesen & Arbeitszeit"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
 </head><body>
-<header><div class="header-inner"><div><h1>🚛 Spesen & Arbeitszeit</h1><p>Dein persönliches Touren- und Monatsbuch</p></div><div class="header-controls"><button type="button" id="themeToggle" class="theme-toggle" onclick="toggleTheme()" aria-label="Darstellung wechseln">🌙 Dunkel</button><button type="button" id="menuToggle" class="theme-toggle menu-toggle" onclick="toggleMainMenu()" aria-expanded="false">☰ Menü</button></div><div id="mainMenuPanel" class="main-menu-panel no-print hidden">
+<header><div class="header-inner"><div><h1>🚛 Spesen & Arbeitszeit</h1><p>Dein persönliches Touren- und Monatsbuch</p></div><div class="header-controls"><button type="button" id="themeToggle" class="theme-toggle" onclick="toggleTheme()" aria-label="Darstellung wechseln">🌙 Dunkel</button><button type="button" id="menuToggle" class="theme-toggle menu-toggle" onclick="toggleMainMenu()" aria-expanded="false">☰ Menü</button><div id="mainMenuPanel" class="main-menu-panel no-print hidden">
   <div id="menuHome" class="menu-home">
     <button type="button" class="menu-item" onclick="showMenuPage('settings')"><span>⚙️</span><span>Einstellungen</span><span class="menu-chevron">›</span></button>
     <button type="button" class="menu-item" onclick="showMenuPage('pdf')"><span>📄</span><span>PDF Drucken oder Versenden</span><span class="menu-chevron">›</span></button>
@@ -94,9 +94,9 @@ body.dark-theme .card h2:after{background:#ed3948}
   <div id="menuPage-backup" class="menu-page hidden">
     <button type="button" class="menu-back" onclick="showMenuPage('home')">‹ Zurück</button>
     <h3>Datensicherung</h3>
-    <div class="actions"><button class="secondary" onclick="exportBackup()">Daten sichern (JSON)</button><label class="secondary" style="padding:11px 14px;border-radius:10px;font-weight:700;cursor:pointer"><input type="file" accept=".json,application/json,text/plain" style="display:none" onchange="importBackup(event)">Daten wiederherstellen</label><button class="danger" onclick="clearAll()">Alle Einträge löschen</button></div><p class="hint">Deine Einträge werden automatisch lokal im Speicher dieser App auf deinem Handy gespeichert. Sichere sie zusätzlich gelegentlich als JSON-Datei.</p></section>
+    <div class="actions"><button class="secondary" onclick="exportBackup()">Daten sichern (JSON)</button><label class="secondary" style="padding:11px 14px;border-radius:10px;font-weight:700;cursor:pointer"><input type="file" accept=".json,application/json,text/plain" style="display:none" onchange="importBackup(event)">Daten wiederherstellen</label><button class="danger" onclick="clearAll()">Alle Einträge löschen</button></div><p class="hint">Deine Einträge werden automatisch lokal im Speicher dieser App auf deinem Handy gespeichert. Sichere sie zusätzlich gelegentlich als JSON-Datei.</p>
   </div>
-</div></div></div></header>
+</div></div></header>
 
 <div id="appContent"><div class="wrap">
 <section class="card no-print"><h2>Monatsübersicht</h2><p class="hint">Wähle oben im Menü „PDF Drucken oder Versenden“, um deine Monatsabrechnung zu erstellen.</p></section>
