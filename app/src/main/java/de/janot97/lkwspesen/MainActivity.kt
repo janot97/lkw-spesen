@@ -1,12 +1,6 @@
 package de.janot97.lkwspesen
 
 import android.content.ContentValues
-import android.content.ClipData
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.print.PageRange
 import androidx.core.content.FileProvider
 import java.io.File
 import android.content.Intent
@@ -21,6 +15,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import android.provider.MediaStore
 import android.print.PrintAttributes
+import android.graphics.pdf.PdfDocument
+import android.view.View
 import android.print.PrintManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -144,55 +140,102 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun emailReport(subject: String, body: String) {
+        fun emailReport(subject: String, body: String, reportHtml: String, css: String) {
             runOnUiThread {
                 try {
-                    val pdfFile = File(cacheDir, "Lkw-Spesen-${System.currentTimeMillis()}.pdf")
-                    val adapter = webView.createPrintDocumentAdapter("Lkw-Spesen-Abrechnung")
-                    val attributes = PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
-                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                        .build()
-                    adapter.onLayout(null, attributes, CancellationSignal(),
-                        object : PrintDocumentAdapter.LayoutResultCallback() {
-                            override fun onLayoutFinished(info: PrintDocumentInfo, changed: Boolean) {
-                                try {
-                                    val descriptor = ParcelFileDescriptor.open(pdfFile,
-                                        ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or ParcelFileDescriptor.MODE_READ_WRITE)
-                                    adapter.onWrite(arrayOf(PageRange.ALL_PAGES), descriptor, CancellationSignal(),
-                                        object : PrintDocumentAdapter.WriteResultCallback() {
-                                            override fun onWriteFinished(pages: Array<PageRange>) {
-                                                try {
-                                                    descriptor.close()
-                                                    val uri = FileProvider.getUriForFile(this@MainActivity,
-                                                        "${packageName}.fileprovider", pdfFile)
-                                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                                        type = "application/pdf"
-                                                        putExtra(Intent.EXTRA_SUBJECT, subject)
-                                                        putExtra(Intent.EXTRA_TEXT, body)
-                                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                                        clipData = ClipData.newUri(contentResolver, "PDF-Abrechnung", uri)
-                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    }
-                                                    startActivity(Intent.createChooser(send, "PDF-Abrechnung per E-Mail versenden"))
-                                                } catch (e: Exception) {
-                                                    Toast.makeText(this@MainActivity, "PDF konnte nicht angehängt werden: ${e.message}", Toast.LENGTH_LONG).show()
-                                                }
-                                            }
-                                            override fun onWriteFailed(error: CharSequence?) {
-                                                try { descriptor.close() } catch (_: Exception) {}
-                                                Toast.makeText(this@MainActivity, "PDF-Erstellung fehlgeschlagen: ${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
-                                            }
-                                        })
-                                } catch (e: Exception) {
-                                    Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
+                    val pdfWebView = WebView(this@MainActivity)
+                    pdfWebView.setBackgroundColor(Color.WHITE)
+                    pdfWebView.settings.javaScriptEnabled = false
+                    pdfWebView.settings.domStorageEnabled = false
+                    val extraCss = """
+                        html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; color: #111 !important; }
+                        body { font: 11px Arial, Helvetica, sans-serif !important; }
+                        header, #appContent { display: none !important; }
+                        #printReport { display: block !important; width: 100% !important; padding: 0 !important; font-family: Arial, Helvetica, sans-serif !important; }
+                        .report-head { border-bottom: 3px solid #071b3a; padding-bottom: 10px; margin-bottom: 12px; }
+                        .report-section { margin: 0; break-inside: avoid; page-break-inside: avoid; page-break-after: always; min-height: 0; overflow: hidden; }
+                        .report-section h2 { border-bottom: 1px solid #9aabb6; padding-bottom: 3px; margin: 3px 0 5px; }
+                        .report-head h1 { font-size: 20px; margin: 0 0 4px; color: #071b3a; }
+                        .report-head p { font-size: 11px; color: #555; margin: 0; }
+                        .report-summary { display: grid; grid-template-columns: repeat(var(--summary-cols,3),1fr); gap: 5px; margin: 5px 0 6px; }
+                        .report-box { border: 1px solid #cbd5dc; padding: 4px; border-radius: 5px; }
+                        .report-box span { display: block; color: #555; font-size: 8px; text-transform: uppercase; letter-spacing: .3px; }
+                        .report-box strong { display: block; font-size: 12px; margin-top: 1px; }
+                        #printReport h2 { font-size: 11px; margin: 4px 0; color: #071b3a; }
+                        #printReport table { width: 100%; border-collapse: collapse; font-size: var(--report-font,9px); table-layout: fixed; }
+                        #printReport th { background: #071b3a; color: white; text-align: left; padding: var(--report-cell-pad,3px); }
+                        #printReport td { border: 1px solid #d5dde2; padding: var(--report-cell-pad,3px); vertical-align: top; overflow: hidden; }
+                        #printReport tr { break-inside: avoid; height: var(--report-row-height,5mm); }
+                        #printReport tfoot td { font-weight: bold; background: #f1f5f7; }
+                    """.trimIndent()
+                    val fullHtml = """
+                        <!doctype html><html><head><meta charset="utf-8">
+                        <meta name="viewport" content="width=1122, initial-scale=1">
+                        <style>$css</style><style>$extraCss</style>
+                        </head><body><div id="printReport">$reportHtml</div></body></html>
+                    """.trimIndent()
+                    pdfWebView.webViewClient = object : android.webkit.WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            try {
+                                val density = resources.displayMetrics.density
+                                val widthPx = (1122f * density).toInt()
+                                pdfWebView.measure(
+                                    View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                                )
+                                val contentHeightPx = maxOf(
+                                    pdfWebView.measuredHeight,
+                                    (pdfWebView.contentHeight * density).toInt()
+                                )
+                                if (contentHeightPx <= 0) throw IllegalStateException("PDF-Inhalt ist leer")
+                                pdfWebView.layout(0, 0, widthPx, contentHeightPx)
+                                val pageWidthPt = 842
+                                val pageHeightPt = 595
+                                val scale = pageWidthPt.toFloat() / widthPx.toFloat()
+                                val pageHeightPx = (pageHeightPt / scale).toInt()
+                                val pageCount = maxOf(1, kotlin.math.ceil(contentHeightPx.toDouble() / pageHeightPx).toInt())
+                                val document = PdfDocument()
+                                for (pageIndex in 0 until pageCount) {
+                                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageIndex + 1).create()
+                                    val page = document.startPage(pageInfo)
+                                    page.canvas.drawColor(Color.WHITE)
+                                    page.canvas.save()
+                                    page.canvas.scale(scale, scale)
+                                    page.canvas.translate(0f, -(pageIndex * pageHeightPx).toFloat())
+                                    pdfWebView.draw(page.canvas)
+                                    page.canvas.restore()
+                                    document.finishPage(page)
                                 }
+                                val pdfFile = File(cacheDir, "Lkw-Spesen-${System.currentTimeMillis()}.pdf")
+                                pdfFile.outputStream().use { document.writeTo(it) }
+                                document.close()
+                                pdfWebView.destroy()
+                                val uri = FileProvider.getUriForFile(
+                                    this@MainActivity,
+                                    "${packageName}.fileprovider",
+                                    pdfFile
+                                )
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/pdf"
+                                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                                    putExtra(Intent.EXTRA_TEXT, body)
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                startActivity(Intent.createChooser(send, "PDF-Abrechnung per E-Mail versenden"))
+                            } catch (e: Exception) {
+                                pdfWebView.destroy()
+                                Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
                             }
-                            override fun onLayoutFailed(error: CharSequence?) {
-                                Toast.makeText(this@MainActivity, "PDF-Layout fehlgeschlagen: ${error ?: "Unbekannter Fehler"}", Toast.LENGTH_LONG).show()
-                            }
-                        }, Bundle())
+                        }
+                    }
+                    pdfWebView.loadDataWithBaseURL(
+                        "https://appassets.androidplatform.net/assets/",
+                        fullHtml,
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
                 } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, "E-Mail konnte nicht vorbereitet werden: ${e.message}", Toast.LENGTH_LONG).show()
                 }
