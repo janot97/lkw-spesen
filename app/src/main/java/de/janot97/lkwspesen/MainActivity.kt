@@ -37,6 +37,7 @@ import java.io.OutputStreamWriter
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private lateinit var rootContainer: FrameLayout
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -55,23 +56,23 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = Color.TRANSPARENT
         webView = WebView(this)
         webView.setBackgroundColor(appRed)
-        val root = FrameLayout(this).apply {
+        rootContainer = FrameLayout(this).apply {
             setBackgroundColor(appRed)
             addView(webView, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
         }
-        setContentView(root)
-        WindowInsetsControllerCompat(window, root).isAppearanceLightStatusBars = false
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        setContentView(rootContainer)
+        WindowInsetsControllerCompat(window, rootContainer).isAppearanceLightStatusBars = false
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
             )
             view.setPadding(0, bars.top, 0, bars.bottom)
             insets
         }
-        ViewCompat.requestApplyInsets(root)
+        ViewCompat.requestApplyInsets(rootContainer)
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -184,6 +185,12 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val pdfWebView = WebView(this@MainActivity)
                     pdfWebView.setBackgroundColor(Color.WHITE)
+                    // A WebView must be attached to a window for reliable JS callbacks and rendering.
+                    rootContainer.addView(pdfWebView, FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    ))
+                    pdfWebView.alpha = 0.01f
                     pdfWebView.settings.javaScriptEnabled = false
                     pdfWebView.settings.domStorageEnabled = false
                     val extraCss = """
@@ -251,6 +258,7 @@ class MainActivity : AppCompatActivity() {
                                         val pdfFile = File(cacheDir, "Lkw-Spesen-${System.currentTimeMillis()}.pdf")
                                         pdfFile.outputStream().use { document.writeTo(it) }
                                         document.close()
+                                        rootContainer.removeView(pdfWebView)
                                         pdfWebView.destroy()
                                         val uri = FileProvider.getUriForFile(
                                             this@MainActivity,
@@ -268,6 +276,7 @@ class MainActivity : AppCompatActivity() {
                                         Toast.makeText(this@MainActivity, "PDF erstellt. Bitte E-Mail-App auswählen.", Toast.LENGTH_SHORT).show()
                                         startActivity(Intent.createChooser(send, "PDF-Abrechnung versenden"))
                                     } catch (e: Exception) {
+                                        rootContainer.removeView(pdfWebView)
                                         pdfWebView.destroy()
                                         Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
                                     }
