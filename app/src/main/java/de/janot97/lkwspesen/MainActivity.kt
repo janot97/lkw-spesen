@@ -176,57 +176,62 @@ class MainActivity : AppCompatActivity() {
                     """.trimIndent()
                     pdfWebView.webViewClient = object : android.webkit.WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String?) {
-                            try {
-                                val density = resources.displayMetrics.density
-                                val widthPx = (1122f * density).toInt()
-                                pdfWebView.measure(
-                                    View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
-                                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                                )
-                                val contentHeightPx = maxOf(
-                                    pdfWebView.measuredHeight,
-                                    (pdfWebView.contentHeight * density).toInt()
-                                )
-                                if (contentHeightPx <= 0) throw IllegalStateException("PDF-Inhalt ist leer")
-                                pdfWebView.layout(0, 0, widthPx, contentHeightPx)
-                                val pageWidthPt = 842
-                                val pageHeightPt = 595
-                                val scale = pageWidthPt.toFloat() / widthPx.toFloat()
-                                val pageHeightPx = (pageHeightPt / scale).toInt()
-                                val pageCount = maxOf(1, kotlin.math.ceil(contentHeightPx.toDouble() / pageHeightPx).toInt())
-                                val document = PdfDocument()
-                                for (pageIndex in 0 until pageCount) {
-                                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageIndex + 1).create()
-                                    val page = document.startPage(pageInfo)
-                                    page.canvas.drawColor(Color.WHITE)
-                                    page.canvas.save()
-                                    page.canvas.scale(scale, scale)
-                                    page.canvas.translate(0f, -(pageIndex * pageHeightPx).toFloat())
-                                    pdfWebView.draw(page.canvas)
-                                    page.canvas.restore()
-                                    document.finishPage(page)
+                            // Wait until Chromium has completed layout, then read the real document height.
+                            pdfWebView.postDelayed({
+                                pdfWebView.evaluateJavascript(
+                                    "(function(){return Math.max(document.body.scrollHeight,document.documentElement.scrollHeight,document.body.offsetHeight,document.documentElement.offsetHeight);})()"
+                                ) { heightResult ->
+                                    try {
+                                        val cssHeight = heightResult?.trim()?.trim('"')?.toFloatOrNull() ?: 0f
+                                        val density = resources.displayMetrics.density
+                                        val widthPx = (1122f * density).toInt()
+                                        val contentHeightPx = (cssHeight * density).toInt()
+                                        if (contentHeightPx <= 0) throw IllegalStateException("PDF-Inhalt ist leer (Dokumenthöhe 0)")
+                                        pdfWebView.measure(
+                                            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                                            View.MeasureSpec.makeMeasureSpec(contentHeightPx, View.MeasureSpec.EXACTLY)
+                                        )
+                                        pdfWebView.layout(0, 0, widthPx, contentHeightPx)
+                                        val pageWidthPt = 842
+                                        val pageHeightPt = 595
+                                        val scale = pageWidthPt.toFloat() / widthPx.toFloat()
+                                        val pageHeightPx = (pageHeightPt / scale).toInt()
+                                        val pageCount = maxOf(1, kotlin.math.ceil(contentHeightPx.toDouble() / pageHeightPx).toInt())
+                                        val document = PdfDocument()
+                                        for (pageIndex in 0 until pageCount) {
+                                            val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageIndex + 1).create()
+                                            val page = document.startPage(pageInfo)
+                                            page.canvas.drawColor(Color.WHITE)
+                                            page.canvas.save()
+                                            page.canvas.scale(scale, scale)
+                                            page.canvas.translate(0f, -(pageIndex * pageHeightPx).toFloat())
+                                            pdfWebView.draw(page.canvas)
+                                            page.canvas.restore()
+                                            document.finishPage(page)
+                                        }
+                                        val pdfFile = File(cacheDir, "Lkw-Spesen-${System.currentTimeMillis()}.pdf")
+                                        pdfFile.outputStream().use { document.writeTo(it) }
+                                        document.close()
+                                        pdfWebView.destroy()
+                                        val uri = FileProvider.getUriForFile(
+                                            this@MainActivity,
+                                            "${packageName}.fileprovider",
+                                            pdfFile
+                                        )
+                                        val send = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/pdf"
+                                            putExtra(Intent.EXTRA_SUBJECT, subject)
+                                            putExtra(Intent.EXTRA_TEXT, body)
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        startActivity(Intent.createChooser(send, "PDF-Abrechnung per E-Mail versenden"))
+                                    } catch (e: Exception) {
+                                        pdfWebView.destroy()
+                                        Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
+                                    }
                                 }
-                                val pdfFile = File(cacheDir, "Lkw-Spesen-${System.currentTimeMillis()}.pdf")
-                                pdfFile.outputStream().use { document.writeTo(it) }
-                                document.close()
-                                pdfWebView.destroy()
-                                val uri = FileProvider.getUriForFile(
-                                    this@MainActivity,
-                                    "${packageName}.fileprovider",
-                                    pdfFile
-                                )
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/pdf"
-                                    putExtra(Intent.EXTRA_SUBJECT, subject)
-                                    putExtra(Intent.EXTRA_TEXT, body)
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                startActivity(Intent.createChooser(send, "PDF-Abrechnung per E-Mail versenden"))
-                            } catch (e: Exception) {
-                                pdfWebView.destroy()
-                                Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
-                            }
+                            }, 300)
                         }
                     }
                     pdfWebView.loadDataWithBaseURL(
