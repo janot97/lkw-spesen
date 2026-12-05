@@ -24,6 +24,10 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.Toast
+import android.app.AlertDialog
+import android.webkit.JsResult
+import android.webkit.JsPromptResult
+import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
@@ -92,6 +96,39 @@ class MainActivity : AppCompatActivity() {
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Lkw Spesen & Arbeitszeit")
+                    .setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Lkw Spesen & Arbeitszeit")
+                    .setMessage(message)
+                    .setPositiveButton("Ja") { _, _ -> result.confirm() }
+                    .setNegativeButton("Abbrechen") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+
+            override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String, result: JsPromptResult): Boolean {
+                val input = EditText(this@MainActivity).apply { setText(defaultValue) }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Lkw Spesen & Arbeitszeit")
+                    .setMessage(message)
+                    .setView(input)
+                    .setPositiveButton("Übernehmen") { _, _ -> result.confirm(input.text.toString()) }
+                    .setNegativeButton("Abbrechen") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
             override fun onShowFileChooser(
                 view: WebView,
                 callback: ValueCallback<Array<Uri>>,
@@ -142,6 +179,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun emailReport(subject: String, body: String, reportHtml: String, css: String) {
             runOnUiThread {
+                Toast.makeText(this@MainActivity, "PDF wird erstellt …", Toast.LENGTH_SHORT).show()
                 try {
                     val pdfWebView = WebView(this@MainActivity)
                     pdfWebView.setBackgroundColor(Color.WHITE)
@@ -225,7 +263,7 @@ class MainActivity : AppCompatActivity() {
                                             putExtra(Intent.EXTRA_STREAM, uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        startActivity(Intent.createChooser(send, "PDF-Abrechnung per E-Mail versenden"))
+                                        startActivity(Intent.createChooser(send, "PDF-Abrechnung versenden"))
                                     } catch (e: Exception) {
                                         pdfWebView.destroy()
                                         Toast.makeText(this@MainActivity, "PDF konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
