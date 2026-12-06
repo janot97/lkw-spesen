@@ -302,28 +302,42 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun saveBackup(json: String) {
             try {
-                val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-                val projection = arrayOf(android.provider.MediaStore.MediaColumns._ID)
+                val collection = MediaStore.Files.getContentUri("external")
+                val projection = arrayOf(MediaStore.MediaColumns._ID)
                 val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
                 val args = arrayOf("lkw-spesen-daten.json", "Download/")
-                var existingUri: Uri? = null
-                contentResolver.query(collection, projection, selection, args, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
-                        existingUri = Uri.withAppendedPath(collection, id.toString())
+                val matches = mutableListOf<Uri>()
+                contentResolver.query(
+                    collection,
+                    projection,
+                    selection,
+                    args,
+                    "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+                )?.use { cursor ->
+                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                    while (cursor.moveToNext()) {
+                        matches.add(android.content.ContentUris.withAppendedId(collection, cursor.getLong(idColumn)))
                     }
                 }
-                val uri = existingUri ?: run {
+
+                // Vorhandene Datei wiederverwenden; alte Duplikate einmalig entfernen.
+                val uri = matches.firstOrNull() ?: run {
                     val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, "lkw-spesen-daten.json")
-                        put(MediaStore.Downloads.MIME_TYPE, "application/json")
-                        put(MediaStore.Downloads.RELATIVE_PATH, "Download/")
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "lkw-spesen-daten.json")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/")
                     }
                     contentResolver.insert(collection, values)
                         ?: throw IllegalStateException("Datei konnte nicht angelegt werden")
                 }
-                contentResolver.openOutputStream(uri, "wt")?.use { stream ->
-                    OutputStreamWriter(stream, Charsets.UTF_8).use { it.write(json) }
+                matches.drop(1).forEach { duplicate ->
+                    try { contentResolver.delete(duplicate, null, null) } catch (_: Exception) { }
+                }
+                contentResolver.openFileDescriptor(uri, "rwt")?.use { descriptor ->
+                    java.io.FileOutputStream(descriptor.fileDescriptor).use { stream ->
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    }
                 } ?: throw IllegalStateException("Datei konnte nicht geschrieben werden")
             } catch (e: Exception) {
                 android.util.Log.e("LkwSpesen", "Automatische JSON-Sicherung fehlgeschlagen", e)
