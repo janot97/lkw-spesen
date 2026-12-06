@@ -25,6 +25,11 @@ jobs:
           mkdir -p app/src/main/assets app/src/main/res/drawable-nodpi
           cp index.html app/src/main/assets/index.html
           base64 -d app-icon.png.b64 > app/src/main/res/drawable-nodpi/ic_launcher_image.png
+      - name: Restore persistent Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: lkw-spesen-debug-signing-v1
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
