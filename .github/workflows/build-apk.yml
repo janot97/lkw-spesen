@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
-          key: lkw-spesen-debug-signing-v2
+          key: lkw-spesen-debug-signing-v1
       - name: Ensure Android debug signing key exists
         run: |
           mkdir -p "$HOME/.android"
