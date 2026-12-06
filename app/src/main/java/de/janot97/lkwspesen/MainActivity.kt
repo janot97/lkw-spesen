@@ -300,6 +300,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        @Synchronized
         fun saveBackup(json: String) {
             try {
                 val prefs = getSharedPreferences("automatic_backup", MODE_PRIVATE)
