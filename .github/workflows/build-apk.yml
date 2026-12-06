@@ -26,12 +26,32 @@ jobs:
           cp index.html app/src/main/assets/index.html
           base64 -d app-icon.png.b64 > app/src/main/res/drawable-nodpi/ic_launcher_image.png
       - name: Restore persistent Android debug signing key
-        uses: actions/cache@v4
+        id: android-debug-key
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
-          key: lkw-spesen-debug-signing-v1
+          key: lkw-spesen-debug-signing-v2
+      - name: Ensure Android debug signing key exists
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Save persistent Android debug signing key
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ${{ steps.android-debug-key.outputs.cache-primary-key }}
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
