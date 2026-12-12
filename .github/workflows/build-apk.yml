@@ -31,7 +31,7 @@ jobs:
           mkdir -p wear/src/main/res/drawable-nodpi
           cp app/src/main/res/drawable-nodpi/ic_launcher_image.png wear/src/main/res/drawable-nodpi/
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug :wear:assembleDebug --max-workers=2
+        run: gradle --no-daemon :app:assembleDebug :wear:assembleDebug :wear:assembleDebugAndroidTest --max-workers=2
       - name: Verify identical signing certificates
         run: |
           verifier=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)

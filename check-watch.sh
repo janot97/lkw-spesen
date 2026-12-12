@@ -15,3 +15,7 @@ for screen in MainActivity TileEntryActivity; do
   grep -o 'text="[^"]*"' screen.xml | head
   grep -q "SPESEN" screen.xml
 done
+
+adb install -r wear/build/outputs/apk/androidTest/debug/wear-debug-androidTest.apk
+adb shell am instrument -w de.janot97.lkwspesen.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
+grep -q 'OK (1 test)' results.txt

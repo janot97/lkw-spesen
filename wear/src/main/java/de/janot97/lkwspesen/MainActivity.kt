@@ -16,6 +16,24 @@ import org.json.JSONObject
 internal fun readObject(raw:String?):JSONObject =
     runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
 
+internal data class MonthValues(val month:String,val minutes:Double,val expenses:Double,val received:Long){
+    val hoursText:String get()=String.format(java.util.Locale.GERMANY,"%,.2f Std.",minutes/60.0)
+    val moneyText:String get()=String.format(java.util.Locale.GERMANY,"%,.2f €",expenses)
+}
+internal fun Context.monthValues(month:String):MonthValues? {
+    val app=applicationContext
+    val cache=app.getSharedPreferences("tile",0)
+    val form=app.getSharedPreferences("watch",0)
+    return listOf(form.getString("defaults",null),cache.getString("month",null),cache.getString("saved_"+month,null))
+        .mapNotNull { raw->
+            val row=readObject(raw)
+            val minutes=row.optDouble("minutes")
+            val expenses=row.optDouble("expenses")
+            if(row.optString("date").take(7)!=month || !minutes.isFinite() || !expenses.isFinite()) null
+            else MonthValues(month,minutes,expenses,row.optLong("received"))
+        }.maxByOrNull { it.received }
+}
+
 internal fun requestTileRefresh(context:Context){
     val app=context.applicationContext
     Handler(Looper.getMainLooper()).post {
@@ -41,11 +59,12 @@ class SyncService: WearableListenerService(){
                     data.put("minutes",defaults.getDouble("minutes"))
                     data.put("expenses",defaults.getDouble("expenses"))
                 }
-                if(date.take(7)==YearMonth.now().toString() && data.has("minutes")){
-                    getSharedPreferences("tile",0).edit().putString("month",data.toString()).apply()
+                if(date==prefs.getString("date",date)) prefs.edit().putString("defaults",data.toString()).commit()
+                if(date.take(7)==YearMonth.now().toString() && data.has("minutes") && data.has("expenses")){
+                    val cache=getSharedPreferences("tile",0)
+                    cache.edit().putString("month",data.toString()).putString("saved_"+date.take(7),data.toString()).commit()
                     requestTileRefresh(this)
                 }
-                if(date==prefs.getString("date",date)) prefs.edit().putString("defaults",data.toString()).commit()
                 continue
             }
             if(id!=prefs.getString("id","")) continue
@@ -238,13 +257,21 @@ open class MainActivity: Activity(){
         fun totals(){
             val date=LocalDate.parse(get("date",LocalDate.now().toString()))
             val locale=java.util.Locale.GERMANY
-            val data=listOf(readObject(get("defaults","{}")),readObject(getSharedPreferences("tile",0).getString("month",null)))
-                .filter{it.optString("date").take(7)==date.toString().take(7) && it.has("minutes") && it.has("expenses")}
-                .maxByOrNull{it.optLong("received")} ?: JSONObject()
-            val ready=data.optString("date").take(7)==date.toString().take(7) && data.has("minutes") && data.has("expenses")
+            val month=date.toString().take(7)
+            val values=monthValues(month)
             val title=date.format(DateTimeFormatter.ofPattern("MMMM yyyy",locale))
-            val hours=if(ready) String.format(locale,"%,.2f Std.",data.optDouble("minutes",0.0)/60.0) else "–"
-            val amount=if(ready) String.format(locale,"%,.2f €",data.optDouble("expenses",0.0)) else "–"
+            val hours=values?.hoursText ?: "–"
+            val amount=values?.moneyText ?: "–"
+            if(values!=null && month==YearMonth.now().toString()){
+                val cache=getSharedPreferences("tile",0)
+                val display=month+hours+amount
+                if(cache.getString("shown","")!=display){
+                    cache.edit().putString("shown",display).putString("saved_"+month,
+                        JSONObject().put("date",date.toString()).put("minutes",values.minutes)
+                            .put("expenses",values.expenses).put("received",values.received).toString()).apply()
+                    requestTileRefresh(this)
+                }
+            }
             row(title,0xFF901C28.toInt())
             row("Gesamtstunden\n"+hours)
             row("Gesamtspesen\n"+amount)
