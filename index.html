@@ -66,7 +66,8 @@ body.dark-theme .card h2:after{background:#ed3948}
 @media(max-width:420px){.header-inner{align-items:flex-start}.header-controls{align-items:stretch}.main-menu-panel{right:16px;width:min(310px,calc(100vw - 32px))}.theme-toggle{padding:8px 9px;font-size:12px}header h1{font-size:20px}}
 @media print{body.dark-theme{background:#fff;color:#111}body.dark-theme .card{background:#fff;color:#111}}
 #leavePanel{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}#leavePanel .field{margin-bottom:9px}#leavePanel button{width:100%;margin:4px 0}#leavePanel button:disabled{opacity:.55}#leavePreview,#leaveResult,#plannedLeave{font-size:14px;line-height:1.4}#leaveResult{font-weight:bold}#vacationCard .totals{grid-template-columns:repeat(2,minmax(0,1fr))}#vacationCard .stat strong{font-size:16px;overflow-wrap:anywhere}#vacationCard input{min-width:0;width:100%}
-</style><meta name="application-name" content="Lkw Spesen & Arbeitszeit"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
+.leaveYear,.leaveActions{display:flex;align-items:center;justify-content:space-between;gap:6px}.leaveYear{font-size:19px;margin-bottom:12px}.leaveYear button{width:44px;padding:8px;font-size:20px}.leaveRow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}.leaveActions button{flex:1;padding:9px 3px;font-size:13px;margin-top:8px}.leaveRow>div:first-of-type{color:var(--muted);margin:4px 0}#plannedLeave{max-height:235px;overflow:auto}#cancelLeave[hidden]{display:none}#vacationCard{padding:10px}#vacationCard .stat{min-width:0;padding:8px}#vacationCard .stat small{white-space:normal}
+#otherYears{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}#otherYears button{font-size:12px;padding:8px}</style><meta name="application-name" content="Lkw Spesen & Arbeitszeit"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
 </head><body>
 <header><div class="header-inner"><div><h1>🚛 Spesen & Arbeitszeit</h1></div><div class="header-controls"><button type="button" id="menuToggle" class="theme-toggle menu-toggle" onclick="toggleMainMenu()" aria-expanded="false">☰ Menü</button><div id="mainMenuPanel" class="main-menu-panel no-print hidden">
   <div id="menuHome" class="menu-home">
@@ -92,13 +93,13 @@ body.dark-theme .card h2:after{background:#ed3948}
   <div id="menuPage-vacation" class="menu-page hidden">
     <button type="button" class="menu-back" onclick="showMenuPage('home')">‹ Zurück</button>
     <section class="card no-print" id="vacationCard"><h2>🏖️ Urlaubskonto</h2>
-<div id="leavePanel">
+<div class="leaveYear"><button type="button" class="secondary" aria-label="Vorjahr" onclick="stepYear(-1)">‹</button><strong id="accountYear"></strong><button type="button" class="secondary" aria-label="Folgejahr" onclick="stepYear(1)">›</button></div><p class="hint" id="vacationYearLabel" hidden>Urlaubskonto für das ausgewählte Jahr</p><div class="totals"><div class="stat"><small>Urlaub verfügbar</small><strong id="vacationRemaining">30,00 Tage</strong></div><div class="stat"><small>Genommen und geplant</small><strong id="vacationUsed">0,00 Tage</strong></div><div class="stat"><small>Jahresanspruch</small><strong id="vacationEntitlement">30 Tage</strong></div><div class="stat"><small>Übertrag aus Vorjahren</small><strong id="vacationCarry">0,00 Tage</strong></div></div><p class="hint" id="takenLeave"></p><h3>Eingetragener Urlaub</h3><div id="plannedLeave"></div><div id="otherYears"></div><h3>Urlaub planen</h3><div id="leavePanel">
 <div class="field"><label for="leaveStart">Urlaub ab</label><input id="leaveStart" type="date"></div>
 <div class="field"><label for="leaveEnd">Bis einschließlich (optional)</label><input id="leaveEnd" type="date"></div>
 <p class="hint">Mo–Fr · 12 Std. je Urlaubstag. Feiertage in Niedersachsen zählen mit 10 Std. und kosten keinen Urlaubstag.</p>
 <p id="leavePreview" aria-live="polite"></p>
 <button type="button" id="bookLeave" onclick="bookLeave()" disabled>Urlaub eintragen</button>
-<p id="leaveResult" role="status"></p><details id="plannedLeave"></details></div><p class="hint" id="vacationYearLabel">Urlaubskonto für das ausgewählte Jahr</p><div class="totals"><div class="stat"><small>Urlaub verfügbar</small><strong id="vacationRemaining">30,00 Tage</strong></div><div class="stat"><small>Genommen und geplant</small><strong id="vacationUsed">0,00 Tage</strong></div><div class="stat"><small>Jahresanspruch</small><strong id="vacationEntitlement">30 Tage</strong></div><div class="stat"><small>Übertrag aus Vorjahren</small><strong id="vacationCarry">0,00 Tage</strong></div></div><div class="actions"><button class="secondary" onclick="adjustVacationBalance()">Resturlaub nachtragen / korrigieren</button></div><p class="hint">Zum Jahreswechsel werden automatisch 30 neue Urlaubstage hinzugefügt. Nicht genommener Urlaub wird vollständig in das nächste Jahr übertragen. Jeder Eintrag mit dem Grund Urlaub zählt als genau 1 Urlaubstag – unabhängig von den eingetragenen Arbeitsstunden.</p></section>
+<p id="leaveResult" role="status"></p><button hidden type="button" class="secondary" id="cancelLeave" onclick="clearLeave()">Abbrechen</button></div><div class="actions"><button class="secondary" onclick="adjustVacationBalance()">Resturlaub nachtragen / korrigieren</button></div><p class="hint">Zum Jahreswechsel werden automatisch 30 neue Urlaubstage hinzugefügt. Nicht genommener Urlaub wird vollständig in das nächste Jahr übertragen. Jeder Eintrag mit dem Grund Urlaub zählt als genau 1 Urlaubstag – unabhängig von den eingetragenen Arbeitsstunden.</p></section>
   </div>
   <div id="menuPage-backup" class="menu-page hidden">
     <button type="button" class="menu-back" onclick="showMenuPage('home')">‹ Zurück</button>
@@ -181,7 +182,7 @@ function prepareCalendar(){
 }
 function planPreview(){
  const from=$('leaveStart').value,to=$('leaveEnd').value||from,preview=$('leavePreview');
- const result=[],busy=new Set(records.map(r=>r.date)),years=new Map();
+ const result=[],busy=new Set(records.filter(r=>!changingLeave.includes(r)).map(r=>r.date)),years=new Map();
  let skip=0,fest=0;
  function invalid(msg){preview.textContent=msg;$('bookLeave').disabled=true;return []}
  if(!from)return invalid('Ein Tag oder ein Zeitraum. Das Enddatum ist optional.');
@@ -199,28 +200,75 @@ function planPreview(){
  $('bookLeave').disabled=!result.length;
  return result
 }
+let changingLeave=[],accountYear=new Date().getFullYear();
+function clearLeave(){
+ changingLeave=[];$('leaveStart').value='';$('leaveEnd').value='';$('leaveEnd').min='';
+ $('bookLeave').textContent='Urlaub eintragen';$('cancelLeave').hidden=true;$('leaveResult').textContent='';planPreview()
+}
 function bookLeave(){
  const dates=planPreview();if(!dates.length)return;
  const years=[...new Set(dates.map(date=>Number(date.slice(0,4))))];
- const before=records.length;
+ const before=records,changing=changingLeave.length>0;
+ if(changingLeave.some(r=>!records.includes(r))){clearLeave();alert('Daten geändert. Bitte den Zeitraum erneut auswählen.');return}
+ records=records.filter(r=>!changingLeave.includes(r));
  for(const y of years)fillYear(y);
- for(const date of dates)records.push(absence(date,'Urlaub'));
- if(years.some(y=>vacationAccount(y).remaining<0)&&!confirm('Der Urlaub übersteigt dein Guthaben. Trotzdem eintragen?')){records.length=before;return}
- $('month').value=dates[0].slice(0,7);
- $('leaveStart').value='';$('leaveEnd').value='';
- saveStore();
- $('leaveResult').textContent=dates.length+(dates.length===1?' Urlaubstag eingetragen.':' Urlaubstage eingetragen.')+' '+dates.length*12+' Std. insgesamt.';
+ const group=Date.now();
+ for(const date of dates)records.push({...absence(date,'Urlaub'),leaveGroup:group});
+ if(years.some(y=>vacationAccount(y).remaining<0)&&!confirm('Der Urlaub übersteigt dein Guthaben. Trotzdem eintragen?')){records=before;return}
+ accountYear=years[0];clearLeave();saveStore();
+ $('leaveResult').textContent=(changing?'Geändert. ':'Gespeichert. ')+dates.length+(dates.length===1?' Urlaubstag':' Urlaubstage')+' · '+dates.length*12+' Std.'+(years.length>1?' Auf beide Jahre verteilt.':'');
+}
+function nextWorkday(date){
+ const d=new Date(date);
+ do{d.setUTCDate(d.getUTCDate()+1)}while(!weekday(d)||holidays(d.getUTCFullYear()).has(isoDay(d)));
+ return isoDay(d)
+}
+function leaveGroups(year){
+ const groups=[];
+ const rows=records.filter(r=>r.absenceType==='Urlaub'&&r.date.startsWith(year+'-')).sort((a,b)=>a.date.localeCompare(b.date));
+ for(const r of rows){
+ const group=groups[groups.length-1],prev=group&&group[group.length-1];
+ if(prev&&prev.calendarEntry==='Urlaub'&&r.calendarEntry==='Urlaub'&&prev.leaveGroup===r.leaveGroup&&nextWorkday(prev.date)===r.date&&Date.parse(r.date)-Date.parse(group[0].date)<=365*86400000)group.push(r);
+ else groups.push([r])
+ }
+ return groups
+}
+function editLeave(group){
+ if(group[0].calendarEntry!=='Urlaub'){toggleMainMenu();editRecord(group[0].id);return}
+ clearLeave();changingLeave=group;
+ $('leaveStart').value=group[0].date;$('leaveEnd').min=group[0].date;$('leaveEnd').value=group[group.length-1].date;
+ $('bookLeave').textContent='Änderungen speichern';$('cancelLeave').hidden=false;planPreview();
+ $('leavePanel').scrollIntoView({block:'start'})
+}
+function removeLeave(group){
+ if(!confirm(group.length+(group.length===1?' Urlaubstag':' Urlaubstage')+' löschen und dem Urlaubskonto wieder gutschreiben?'))return;
+ if(group.some(r=>r.id===editing))resetForm();
+ records=records.filter(r=>!group.includes(r));clearLeave();saveStore()
 }
 function plannedList(){
- const items=records.filter(r=>r.calendarEntry==='Urlaub'&&r.date>=localDateString()).sort((a,b)=>a.date.localeCompare(b.date))
- const box=$('plannedLeave');box.replaceChildren()
- if(!items.length)return;
- const heading=document.createElement('summary');heading.textContent='Geplanter Urlaub ('+items.length+' Tage)';box.append(heading)
- for(const r of items){
- const btn=document.createElement('button');btn.className='secondary';btn.type='button';
- btn.textContent=r.date.split('-').reverse().join('.')+' entfernen';btn.onclick=()=>deleteRecord(r.id);box.append(btn)
+ const box=$('plannedLeave');box.replaceChildren();
+ const groups=leaveGroups(accountYear),today=localDateString();
+ const other=[...new Set(records.filter(r=>r.absenceType==='Urlaub').map(r=>Number(r.date.slice(0,4))).filter(y=>y!==accountYear&&y>=1900&&y<=9999))].sort();
+ const jumps=$('otherYears');jumps.replaceChildren();
+ for(const y of other){const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=y+' · '+vacationUsedInYear(y)+' Tg.';btn.onclick=()=>{accountYear=y;updateVacationCard()};jumps.append(btn)}
+ const used=groups.flat().filter(r=>r.date<=today).length;
+ $('takenLeave').textContent=used+' genommen · '+(groups.flat().length-used)+' geplant';
+ $('accountYear').textContent=accountYear;
+ if(!groups.length){box.textContent='Noch kein Urlaub für '+accountYear+' eingetragen.';return}
+ const fmt=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.';
+ for(const group of groups){
+ const first=group[0].date,last=group[group.length-1].date;
+ const card=document.createElement('div');card.className='leaveRow';
+ const title=document.createElement('strong');title.textContent=fmt(first)+(first===last?'':' – '+fmt(last));
+ const info=document.createElement('div');info.textContent=group.length+(group.length===1?' Tag':' Tage')+' · '+(first>today?'Geplant':last<today?'Genommen':'Laufend');
+ const controls=document.createElement('div');controls.className='leaveActions';
+ for(const [label,action] of [['Ändern',editLeave],['Löschen',removeLeave]]){
+ const btn=document.createElement('button');btn.className='secondary';btn.type='button';btn.textContent=label;btn.onclick=()=>action(group);controls.append(btn)
+ }
+ card.append(title,info,controls);box.append(card)
  }
 }
+function stepYear(step){accountYear=Math.min(9999,Math.max(1900,accountYear+step));updateVacationCard()}
 $('leaveStart').addEventListener('change',()=>{if($('leaveEnd').value<$('leaveStart').value)$('leaveEnd').value='';$('leaveEnd').min=$('leaveStart').value;$('leaveResult').textContent='';planPreview()});
 $('leaveEnd').addEventListener('change',()=>{$('leaveResult').textContent='';planPreview()});
 $('absenceType').addEventListener('change',()=>{let t=$('absenceType').value;$('absenceHours').value=t==='Urlaub'?12:t==='Feiertag'?10:'';calculate()});
@@ -237,7 +285,16 @@ function decimalHours(minutes){return (Number(minutes||0)/60).toLocaleString('de
 function rateForPresence(p){return p==null||Number(p)<=0?0:Number(p)>=1440?Number(spesenRates.full24??28):Number(spesenRates.under24??14)}
 function calculate(){let p=presenceMinutes($('start').value,$('end').value);let w=(minsBetween($('workStart').value,$('workEnd').value)||0)+Math.round(Number($('absenceHours').value||0)*60);$('presenceCalc').textContent='Abwesenheitsdauer: '+dur(p);$('workCalc').textContent='Arbeitszeit: '+dur(w);$('rate').value=p==null||p<=0?'':rateForPresence(p).toFixed(2);}
 ['start','end','workStart','workEnd','absenceHours'].forEach(id=>$(id).addEventListener('input',calculate));
-$('month').value=localMonthString();$('date').value=localDateString();prefillFromPreviousDay($('date').value);window.refreshDefaultEntryDate=()=>{if(!editing){let hasDraft=['start','startPlace','end','endPlace','rate','workStart','workEnd','absenceType','absenceHours','workNote'].some(id=>$(id).value);if(!hasDraft){$('date').value=localDateString();prefillFromPreviousDay($('date').value);}}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refreshDefaultEntryDate();});
+$('month').value=localMonthString();$('date').value=localDateString();prefillFromPreviousDay($('date').value);let activeMonth=localMonthString();
+function rollMonth(){
+ const current=localMonthString();
+ if(current===activeMonth)return;
+ if($('month').value===activeMonth)$('month').value=current;
+ if(accountYear===Number(activeMonth.slice(0,4)))accountYear=Number(current.slice(0,4));
+ activeMonth=current;render();renderMonthlyCheck()
+}
+setInterval(rollMonth,30000);
+window.refreshDefaultEntryDate=()=>{rollMonth();if(!editing){let hasDraft=['start','startPlace','end','endPlace','rate','workStart','workEnd','absenceType','absenceHours','workNote'].some(id=>$(id).value);if(!hasDraft){$('date').value=localDateString();prefillFromPreviousDay($('date').value);}}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refreshDefaultEntryDate();});
 $('date').addEventListener('change',()=>prefillFromPreviousDay($('date').value));
 $('entryForm').addEventListener('submit',e=>{e.preventDefault();let date=$('date').value;let presence=presenceMinutes($('start').value,end24?'24:00':$('end').value);let savedRate=rateForPresence(presence);$('rate').value=presence==null||presence<=0?'':savedRate.toFixed(2);let work=minsBetween($('workStart').value,$('workEnd').value);let rec={id:editing||Date.now(),date,start:$('start').value,startPlace:$('startPlace').value.trim(),end:end24?'24:00':$('end').value,endPlace:$('endPlace').value.trim(),rate:savedRate,presence,work:work,workStart:$('workStart').value,workEnd:$('workEnd').value,absenceType:$('absenceType').value,absenceHours:Number($('absenceHours').value||0),notes:(editing?(records.find(x=>x.id===editing)?.notes||''):''),workNote:$('workNote').value.trim()};if(rec.absenceType==='Urlaub'&&holidays(Number(date.slice(0,4))).has(date)){alert('Dieser Tag ist in Niedersachsen ein Feiertag. Es wird kein Urlaubstag benötigt.');return}
 if(rec.absenceType==='Urlaub'&&records.some(r=>r.date===date&&r.id!==editing&&!r.calendarEntry)){alert('Dieser Tag ist bereits belegt. Bitte den vorhandenen Eintrag bearbeiten.');return}
@@ -247,7 +304,7 @@ if(editing){const prev=records.find(r=>r.id===editing);if(prev?.calendarEntry===
 function resetForm(){ $('entryForm').reset();end24=false;$('end').disabled=false;$('end24Btn').textContent='24:00';$('end24Hint').textContent='';$('date').value=localDateString();prefillFromPreviousDay($('date').value);$('absenceType').value='';$('absenceHours').value='';$('formTitle').textContent='Tag hinzufügen';$('saveBtn').textContent='Eintrag speichern';editing=null;calculate();}
 function editRecord(id){let r=records.find(x=>x.id===id);if(!r)return;editing=id;$('date').value=r.date;$('start').value=r.start||'';$('startPlace').value=r.startPlace||'';end24=(r.end==='24:00');$('end').value=end24?'':(r.end||'');$('end').disabled=end24;$('end24Btn').textContent=end24?'24:00 ✓':'24:00';$('end24Hint').textContent=end24?'Endzeit wird als 24:00 Uhr gespeichert.':'';$('endPlace').value=r.endPlace||'';$('rate').value=r.rate||'';$('workStart').value=r.workStart||'';$('workEnd').value=r.workEnd||'';$('absenceType').value=r.absenceType||'';$('absenceHours').value=r.absenceHours||0;$('workNote').value=r.workNote||'';$('formTitle').textContent='Eintrag bearbeiten';$('saveBtn').textContent='Änderungen speichern';calculate();window.scrollTo({top:0,behavior:'smooth'});}
 function deleteRecord(id){if(confirm('Eintrag wirklich löschen?')){const old=records.find(r=>r.id===id);if(old&&holidays(Number(old.date.slice(0,4))).has(old.date))excludedDays.push(old.date);records=records.filter(r=>r.id!==id);if(editing===id)resetForm();saveStore()}}
-function monthRecords(){let m=$('month').value;return records.filter(r=>r.date.startsWith(m)).sort((a,b)=>a.date.localeCompare(b.date))}
+function monthRecords(){let m=$('month').value;return records.filter(r=>r.date.startsWith(m)&&(r.absenceType!=='Urlaub'||m<=localMonthString())).sort((a,b)=>a.date.localeCompare(b.date))}
 function vacationUsedInYear(year){return records.filter(r=>String(r.date||'').startsWith(String(year)+'-')&&r.absenceType==='Urlaub').length}
 function vacationAccount(year){
  year=Number(year);let carry=0,opening=30,used=0;
@@ -257,9 +314,9 @@ function vacationAccount(year){
  }
  return {opening,used,remaining:opening-used,carry}
 }
-function updateVacationCard(){planPreview();plannedList();let year=Number(($('month').value||localMonthString()).slice(0,4));let acct=vacationAccount(year);$('vacationYearLabel').textContent='Urlaubskonto '+year;$('vacationRemaining').textContent=acct.remaining.toLocaleString('de-DE',{maximumFractionDigits:0})+' Tage';$('vacationUsed').textContent=acct.used.toLocaleString('de-DE',{maximumFractionDigits:0})+' Tage';$('vacationEntitlement').textContent='30 Tage';$('vacationCarry').textContent=acct.carry.toLocaleString('de-DE',{maximumFractionDigits:0})+' Tage';}
+function updateVacationCard(){planPreview();plannedList();let year=accountYear;let acct=vacationAccount(year);$('vacationYearLabel').textContent='Urlaubskonto '+year;$('vacationRemaining').textContent=acct.remaining.toLocaleString('de-DE',{maximumFractionDigits:0})+' Tage';$('vacationUsed').textContent=acct.used.toLocaleString('de-DE',{maximumFractionDigits:0})+' Tage';$('vacationEntitlement').textContent='30 Tage';$('vacationCarry').textContent=acct.carry.toLocaleString('de-DE',{maximumFractionDigits:0})+' Tage';}
 let vacationDialogYear=null;
-function adjustVacationBalance(){let year=Number(($('month').value||localMonthString()).slice(0,4)),acct=vacationAccount(year);vacationDialogYear=year;$('vacationModalText').textContent='Wie viele Urlaubstage hast du für '+year+' aktuell noch übrig? Nicht genommene Urlaubstage verfallen nicht.';$('vacationInput').value=Math.max(0,acct.remaining).toLocaleString('en-US',{maximumFractionDigits:2});$('vacationModal').classList.remove('hidden');$('vacationInput').focus();}
+function adjustVacationBalance(){let year=accountYear,acct=vacationAccount(year);vacationDialogYear=year;$('vacationModalText').textContent='Wie viele Urlaubstage hast du für '+year+' aktuell noch übrig? Nicht genommene Urlaubstage verfallen nicht.';$('vacationInput').value=Math.max(0,acct.remaining).toLocaleString('en-US',{maximumFractionDigits:2});$('vacationModal').classList.remove('hidden');$('vacationInput').focus();}
 function closeVacationDialog(){$('vacationModal').classList.add('hidden');vacationDialogYear=null;}
 function saveVacationBalance(){let input=$('vacationInput').value,parsed=Number(input.trim().replace(',','.'));if(!Number.isFinite(parsed)||parsed<0){$('vacationModalText').textContent='Bitte eine gültige Anzahl Urlaubstage ab 0 eingeben.';$('vacationInput').focus();return;}if(vacationDialogYear===null)return;let year=vacationDialogYear,acct=vacationAccount(year);vacationBalances[String(year)]=parsed+acct.used;localStorage.setItem('truckVacationBalanceOverrides',JSON.stringify(vacationBalances));autoBackup();closeVacationDialog();updateVacationCard();$('vacationYearLabel').textContent='Urlaubskonto '+year+' – Resturlaub gespeichert.';}
 function render(){let list=monthRecords();let sumE=list.reduce((s,r)=>s+(Number(r.rate)||0),0),sumW=list.reduce((s,r)=>s+(Number(r.work||0)+Number(r.absenceHours||0)*60),0);$('totalExpense').textContent=fmtEuro(sumE);$('totalWork').textContent=decimalHours(sumW);$('dayCount').textContent=list.length;updateVacationCard();let el=$('entries');if(!list.length){el.innerHTML='<div class="empty">Noch keine Einträge für diesen Monat.</div>';return;}el.innerHTML=list.map(r=>`<div class="entry"><div class="entrytop"><strong>${new Date(r.date+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})}</strong><strong>${fmtEuro(r.rate)}</strong></div><div class="entrydetails">🚛 ${r.start||'–'} ${escapeHtml(r.startPlace||'')} → ${r.end||'–'} ${escapeHtml(r.endPlace||'')}<br>Abwesenheit: ${decimalHours(presenceMinutes(r.start,r.end)??r.presence)}<br>🕒 Arbeitszeit: ${r.workStart||'–'}–${r.workEnd||'–'} · Arbeitsstunden: ${decimalHours(Number(r.work||0)+Number(r.absenceHours||0)*60)}<br>${r.absenceType?('Abwesenheit: '+escapeHtml(r.absenceType)+' · '+Number(r.absenceHours||0).toLocaleString('de-DE')+' Std.'):''}${r.notes?'<br>Notiz: '+escapeHtml(r.notes):''}</div><div class="entryactions no-print"><button class="secondary" onclick="editRecord(${r.id})">Bearbeiten</button><button class="danger" onclick="deleteRecord(${r.id})">Löschen</button></div></div>`).join('')}
@@ -279,8 +336,8 @@ function printMonth(emailData=null){let nameInput=$('driverName').value.trim();i
 }
 function emailMonth(){let list=monthRecords();if(!list.length){alert('Für diesen Monat sind keine Einträge vorhanden.');return;}let m=$('month').value,[year,month]=m.split('-').map(Number),monthName=new Date(year,month-1,1).toLocaleDateString('de-DE',{month:'long'}),name=$('driverName').value.trim(),safeName=(name||'Ohne-Name').replace(/ä/gi,'ae').replace(/ö/gi,'oe').replace(/ü/gi,'ue').replace(/ß/g,'ss').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');let subject='Spesen- und Arbeitszeitabrechnung '+monthName+' '+year,body='Moin, anbei meine Spesen- und Arbeitszeitabrechnung für den Monat '+monthName+' '+year+'.\nDie PDF-Abrechnung ist angehängt.\nViele Grüße',fileName='Spesen_'+safeName+'_'+String(month).padStart(2,'0')+'_'+year;printMonth({subject:subject,body:body,fileName:fileName});}
 function exportBackup(){let data=backupData();if(window.AndroidBridge&&AndroidBridge.saveBackup){AndroidBridge.saveBackup(data);return;}let blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lkw-spesen-daten.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function importBackup(e){let file=e.target.files[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{try{let raw=String(reader.result||'').trim();if(raw.charCodeAt(0)===65279)raw=raw.slice(1);let incoming=JSON.parse(raw);let importedRecords=Array.isArray(incoming)?incoming:(incoming.records||(incoming.data&&incoming.data.records));if(!Array.isArray(importedRecords))throw new Error('Keine Eintragsliste gefunden');if(!importedRecords.every(r=>r&&typeof r==='object'&&typeof r.date==='string'))throw new Error('Unbekanntes Eintragsformat');if(confirm('Import ersetzt deine bisher gespeicherten Einträge und Urlaubskonto-Daten. Fortfahren?')){records=importedRecords;if(Number.isInteger(incoming.vacationBaseYear)&&incoming.vacationBaseYear>=1900&&incoming.vacationBaseYear<=9999){vacationBaseYear=incoming.vacationBaseYear;localStorage.setItem('truckVacationBaseYear',String(vacationBaseYear))}excludedDays=Array.isArray(incoming.excludedDays)?incoming.excludedDays:[];prepareCalendar();vacationBalances=Array.isArray(incoming)?{}:(incoming.vacationBalances||(incoming.data&&incoming.data.vacationBalances)||{});spesenRates=Array.isArray(incoming)?{under24:14,full24:28}:(incoming.spesenRates||(incoming.data&&incoming.data.spesenRates)||{under24:14,full24:28});localStorage.removeItem('truckPlaceFavorites');localStorage.setItem('truckSpesenRates',JSON.stringify(spesenRates));localStorage.setItem('truckVacationBalanceOverrides',JSON.stringify(vacationBalances));autoBackup();$('rateUnder24').value=String(spesenRates.under24);$('rateFull24').value=String(spesenRates.full24);saveStore();updateVacationCard();alert('Datensicherung erfolgreich wiederhergestellt.');}}catch(err){alert('JSON-Import fehlgeschlagen. Bitte eine mit „Daten sichern (JSON)“ erstellte Datei auswählen. Details: '+(err.message||'Ungültiges JSON'));}finally{e.target.value='';}};reader.readAsText(file)}
-function clearAll(){if(confirm('Alle eigenen Einträge löschen? Automatische Feiertage werden neu berechnet.')){records=[];excludedDays=[];prepareCalendar();vacationBalances={};localStorage.removeItem('truckVacationBalanceOverrides');saveStore();updateVacationCard()}}
+function importBackup(e){let file=e.target.files[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{try{let raw=String(reader.result||'').trim();if(raw.charCodeAt(0)===65279)raw=raw.slice(1);let incoming=JSON.parse(raw);let importedRecords=Array.isArray(incoming)?incoming:(incoming.records||(incoming.data&&incoming.data.records));if(!Array.isArray(importedRecords))throw new Error('Keine Eintragsliste gefunden');if(!importedRecords.every(r=>r&&typeof r==='object'&&typeof r.date==='string'))throw new Error('Unbekanntes Eintragsformat');if(confirm('Import ersetzt deine bisher gespeicherten Einträge und Urlaubskonto-Daten. Fortfahren?')){clearLeave();records=importedRecords;if(Number.isInteger(incoming.vacationBaseYear)&&incoming.vacationBaseYear>=1900&&incoming.vacationBaseYear<=9999){vacationBaseYear=incoming.vacationBaseYear;localStorage.setItem('truckVacationBaseYear',String(vacationBaseYear))}excludedDays=Array.isArray(incoming.excludedDays)?incoming.excludedDays:[];prepareCalendar();vacationBalances=Array.isArray(incoming)?{}:(incoming.vacationBalances||(incoming.data&&incoming.data.vacationBalances)||{});spesenRates=Array.isArray(incoming)?{under24:14,full24:28}:(incoming.spesenRates||(incoming.data&&incoming.data.spesenRates)||{under24:14,full24:28});localStorage.removeItem('truckPlaceFavorites');localStorage.setItem('truckSpesenRates',JSON.stringify(spesenRates));localStorage.setItem('truckVacationBalanceOverrides',JSON.stringify(vacationBalances));autoBackup();$('rateUnder24').value=String(spesenRates.under24);$('rateFull24').value=String(spesenRates.full24);saveStore();updateVacationCard();alert('Datensicherung erfolgreich wiederhergestellt.');}}catch(err){alert('JSON-Import fehlgeschlagen. Bitte eine mit „Daten sichern (JSON)“ erstellte Datei auswählen. Details: '+(err.message||'Ungültiges JSON'));}finally{e.target.value='';}};reader.readAsText(file)}
+function clearAll(){if(confirm('Alle eigenen Einträge löschen? Automatische Feiertage werden neu berechnet.')){clearLeave();records=[];excludedDays=[];prepareCalendar();vacationBalances={};localStorage.removeItem('truckVacationBalanceOverrides');saveStore();updateVacationCard()}}
 function initRateSelectors(){['rateUnder24','rateFull24'].forEach((id,index)=>{let el=$(id);if(!el)return;let key=index===0?'under24':'full24';el.innerHTML=Array.from({length:51},(_,n)=>'<option value="'+n+'">'+n.toFixed(2).replace('.',',')+' €</option>').join('');el.value=String(Number(spesenRates[key]??(index===0?14:28)));el.addEventListener('change',()=>{spesenRates[key]=Number(el.value);localStorage.setItem('truckSpesenRates',JSON.stringify(spesenRates));autoBackup();calculate();});});}
 applyTheme(localStorage.getItem('truckAppTheme')||'light');
 prepareCalendar();initRateSelectors();calculate();saveStore();
@@ -288,6 +345,6 @@ function applyTheme(theme){const dark=theme==='dark';document.body.classList.tog
 // Das Menü ist direkt am sticky Header verankert und klappt bündig darunter auf.
 document.querySelector('header').appendChild($('mainMenuPanel'));
 function toggleMainMenu(){let panel=$('mainMenuPanel'),button=$('menuToggle'),opening=panel.classList.contains('hidden');panel.classList.toggle('hidden');button.setAttribute('aria-expanded',String(opening));button.textContent='☰ Menü';if(opening)showMenuPage('home');}
-function showMenuPage(page){$('menuHome').classList.toggle('hidden',page!=='home');['settings','pdf','vacation','backup'].forEach(p=>$('menuPage-'+p).classList.toggle('hidden',p!==page));if(page==='pdf')renderMonthlyCheck();}
+function showMenuPage(page){if(page==="vacation")updateVacationCard();$('menuHome').classList.toggle('hidden',page!=='home');['settings','pdf','vacation','backup'].forEach(p=>$('menuPage-'+p).classList.toggle('hidden',p!==page));if(page==='pdf')renderMonthlyCheck();}
 function toggleTheme(){applyTheme(document.body.classList.contains('dark-theme')?'light':'dark')}
 </script></body></html>

@@ -39,7 +39,7 @@ object Ledger {
         var last:JSONObject?=null
         for(i in 0 until rows.length()){
             val row=rows.optJSONObject(i) ?: continue
-            if(row.optString("date").startsWith(month)){
+            if(row.optString("date").startsWith(month) && (row.optString("absenceType")!="Urlaub" || month<=LocalDate.now().toString().take(7))){
                 minutes+=row.optDouble("work",0.0)+60.0*row.optDouble("absenceHours",0.0)
                 expenses+=row.optDouble("rate",0.0)
             }
