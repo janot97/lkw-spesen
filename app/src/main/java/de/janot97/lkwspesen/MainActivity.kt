@@ -301,73 +301,16 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         @Synchronized
-        fun saveBackup(json: String) {
-            try {
-                val prefs = getSharedPreferences("automatic_backup", MODE_PRIVATE)
-                val fileName = "lkw-spesen-daten.json"
-
-                fun writeTo(uri: Uri) {
-                    contentResolver.openOutputStream(uri, "wt")?.use { stream ->
-                        stream.write(json.toByteArray(Charsets.UTF_8))
-                        stream.flush()
-                    } ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
-                }
-
-                // Zuerst immer die bereits gespeicherte Datei-URI verwenden.
-                var savedUri = prefs.getString("backup_uri", null)?.let { Uri.parse(it) }
-                var written = false
-                if (savedUri != null) {
-                    try {
-                        writeTo(savedUri)
-                        written = true
-                    } catch (e: Exception) {
-                        android.util.Log.w("LkwSpesen", "Gespeicherte Backup-Datei nicht erreichbar; suche sie erneut", e)
-                        prefs.edit().remove("backup_uri").apply()
-                        savedUri = null
-                    }
-                }
-
-                if (!written) {
-                    // Downloads-Collection direkt abfragen, nicht die allgemeine Files-Collection.
-                    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                    val projection = arrayOf(MediaStore.MediaColumns._ID)
-                    val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
-                    val args = arrayOf(fileName, "Download/")
-                    val matches = mutableListOf<Uri>()
-
-                    contentResolver.query(collection, projection, selection, args, null)?.use { cursor ->
-                        val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-                        while (cursor.moveToNext()) {
-                            matches.add(android.content.ContentUris.withAppendedId(collection, cursor.getLong(idColumn)))
-                        }
-                    }
-
-                    val targetUri = matches.firstOrNull() ?: run {
-                        val values = ContentValues().apply {
-                            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-                            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/")
-                        }
-                        contentResolver.insert(collection, values)
-                            ?: throw IllegalStateException("Datei konnte nicht angelegt werden")
-                    }
-
-                    // Die URI sofort merken: alle folgenden Sicherungen schreiben genau in diese Datei.
-                    prefs.edit().putString("backup_uri", targetUri.toString()).apply()
-                    writeTo(targetUri)
-
-                    // Eventuelle gleichnamige Alt-Duplikate entfernen.
-                    matches.drop(1).forEach { duplicate ->
-                        try { contentResolver.delete(duplicate, null, null) } catch (_: Exception) { }
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("LkwSpesen", "Automatische JSON-Sicherung fehlgeschlagen", e)
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, "JSON-Sicherung fehlgeschlagen: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
+        fun saveBackup(json: String) = synchronized(Ledger) {
+            Ledger.export(this@MainActivity)
         }
+
+        @JavascriptInterface
+        fun snapshot(): String = Ledger.read(this@MainActivity)
+
+        @JavascriptInterface
+        fun persist(json: String, revision: Int): Boolean =
+            Ledger.write(this@MainActivity, json, revision)
     }
 
     override fun onDestroy() {

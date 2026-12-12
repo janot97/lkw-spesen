@@ -110,7 +110,29 @@ body.dark-theme .card h2:after{background:#ed3948}
 </div></div><div id="vacationModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vacationModalTitle"><div class="modal-card"><h2 id="vacationModalTitle">Resturlaub nachtragen / korrigieren</h2><p id="vacationModalText">Wie viele Urlaubstage hast du aktuell noch übrig?</p><div class="field"><label for="vacationInput">Verbleibende Urlaubstage</label><input id="vacationInput" type="number" min="0" step="0.25" inputmode="decimal"></div><div class="actions"><button type="button" class="secondary" onclick="closeVacationDialog()">Abbrechen</button><button type="button" onclick="saveVacationBalance()">Speichern</button></div></div></div><section id="printReport"></section><script>
 const $=id=>document.getElementById(id);let records=JSON.parse(localStorage.getItem('truckExpenseRecords')||'[]');let spesenRates=JSON.parse(localStorage.getItem('truckSpesenRates')||'{"under24":14,"full24":28}');let vacationBalances=JSON.parse(localStorage.getItem('truckVacationBalanceOverrides')||'{}');let vacationBaseYear=Number(localStorage.getItem('truckVacationBaseYear')||new Date().getFullYear());if(!localStorage.getItem('truckVacationBaseYear'))localStorage.setItem('truckVacationBaseYear',String(vacationBaseYear));let editing=null;let end24=false; $('driverName').value=localStorage.getItem('truckDriverName')||''; $('driverName').addEventListener('input',()=>{localStorage.setItem('truckDriverName',$('driverName').value.trim());autoBackup()});
 localStorage.removeItem('truckPlaceFavorites');function backupData(){return JSON.stringify({records,vacationBalances,spesenRates,driverName:$('driverName').value.trim(),vacationBaseYear},null,2)}
-function autoBackup(){if(window.AndroidBridge&&AndroidBridge.saveBackup){AndroidBridge.saveBackup(backupData());}}
+var ledgerRevision=0;
+function refreshLedger(){
+ if(!window.AndroidBridge?.snapshot)return;
+ const raw=AndroidBridge.snapshot();
+ if(!raw)return;
+ const data=JSON.parse(raw);
+ if(data.revision===ledgerRevision)return;
+ records=data.records;ledgerRevision=data.revision;
+ localStorage.setItem('truckExpenseRecords',JSON.stringify(records));
+ return true
+}
+refreshLedger();
+setInterval(()=>{if(!document.hidden&&refreshLedger()){render();renderMonthlyCheck()}},2000);
+function autoBackup(){
+ if(window.AndroidBridge?.persist){
+   if(!AndroidBridge.persist(backupData(),ledgerRevision)){
+     ledgerRevision=-1;refreshLedger();render();renderMonthlyCheck();
+     alert('Daten wurden zeitgleich geändert oder konnten nicht gespeichert werden. Bitte Eingabe prüfen und wiederholen.');
+     throw Error('Speicherkonflikt')
+   }
+   ledgerRevision++;
+ }
+if(window.AndroidBridge&&AndroidBridge.saveBackup){AndroidBridge.saveBackup(backupData());}}
 function saveStore(){localStorage.setItem('truckExpenseRecords',JSON.stringify(records));autoBackup();render();renderMonthlyCheck()}
 function localDateString(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}function localMonthString(){return localDateString().slice(0,7)}
 function previousDateString(date){let d=new Date(date+'T12:00:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}

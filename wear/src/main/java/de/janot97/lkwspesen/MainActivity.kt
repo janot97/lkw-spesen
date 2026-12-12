@@ -1,0 +1,140 @@
+package de.janot97.lkwspesen
+
+import android.app.*
+import android.content.*
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.*
+import android.view.*
+import android.widget.*
+import com.google.android.gms.wearable.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import org.json.JSONObject
+
+class SyncService: WearableListenerService(){
+    override fun onDataChanged(events:DataEventBuffer){
+        val prefs=getSharedPreferences("watch",0)
+        for(e in events){
+            if(e.type!=DataEvent.TYPE_CHANGED) continue
+            val id=e.dataItem.uri.lastPathSegment ?: continue
+            if(id!=prefs.getString("id","")) continue
+            val map=DataMapItem.fromDataItem(e.dataItem).dataMap
+            val result=map.getString("result") ?: continue
+            if(!result.startsWith("OK") && map.getLong("attempt")!=prefs.getLong("attempt",0)) continue
+            if(prefs.edit().putString("status",result).commit() && result.startsWith("OK")){
+                Wearable.getDataClient(this).deleteDataItems(android.net.Uri.parse("wear://*/spesen/in/"+id))
+                (getSystemService(VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createOneShot(120,-1))
+            }
+        }
+    }
+}
+
+class MainActivity: Activity(){
+    private val prefs by lazy { getSharedPreferences("watch",0) }
+    private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key -> if(key=="status") draw() }
+    private fun get(key:String,default:String="")=prefs.getString(key,default)!!
+    private fun set(key:String,value:String){prefs.edit().putString(key,value).apply();draw()}
+    private val keys=listOf("date","startPlace","start","endPlace","end","workStart","workEnd")
+    private val labels=listOf("Datum","Startort","Spesen ab","Endort","Spesen bis","Arbeit ab","Arbeit bis")
+    private val clock=DateTimeFormatter.ofPattern("HH:mm",java.util.Locale.GERMANY)
+    private lateinit var scroll:ScrollView
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        scroll=ScrollView(this)
+        setContentView(scroll)
+        window.setBackgroundDrawableResource(android.R.color.black)
+    }
+    override fun onStart(){super.onStart();prefs.registerOnSharedPreferenceChangeListener(listener);draw()}
+    override fun onStop(){prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onStop()}
+    private fun draw(){
+        val pos=scroll.scrollY
+        scroll.removeAllViews()
+        val box=LinearLayout(this)
+        box.orientation=LinearLayout.VERTICAL
+        val w=resources.displayMetrics.widthPixels
+        box.setPadding(w/9,w/5,w/9,w/4)
+        scroll.addView(box)
+        fun row(label:String,color:Int=0xFF18283D.toInt(),action:(()->Unit)?=null){
+            val v=TextView(this)
+            v.text=label
+            v.textSize=15f
+            v.gravity=Gravity.CENTER
+            v.setTextColor(Color.WHITE)
+            v.setPadding(12,w/25,12,w/25)
+            v.background=GradientDrawable().apply { setColor(color);cornerRadius=w/12f }
+            if(action!=null) v.setOnClickListener{action()}
+            box.addView(v,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=w/55})
+        }
+        val status=get("status")
+        if(status.isNotEmpty()){
+            val ok=status.startsWith("OK")
+            row(if(ok)"✓ Auf dem Handy gespeichert\n"+status.drop(3) else status,if(ok)0xFF146346.toInt() else 0xFF804A0B.toInt())
+            row(get("date")+"\n"+get("startPlace")+" → "+get("endPlace")+"\n"+get("start")+" – "+get("end"))
+            if(!ok) row("Erneut senden"){send()}
+            if(ok || status!="Bestätigung ausstehend") row(if(ok)"Neuer Tag" else "Zur Eingabe"){
+                if(ok){
+                    val carry=get("end")=="24:00"
+                    val next=LocalDate.parse(get("date")).plusDays(1)
+                    val place=get("endPlace")
+                    val edit=prefs.edit().clear()
+                    if(carry) edit.putString("date",next.toString()).putString("start","00:00").putString("startPlace",place)
+                    edit.apply()
+                }else prefs.edit().remove("status").remove("id").apply()
+                draw()
+            }
+            scroll.scrollTo(0,0)
+            return
+        }
+        if(!prefs.contains("date")) prefs.edit().putString("date",LocalDate.now().toString()).apply()
+        row("LKW  •  SPESEN",Color.BLACK)
+        keys.forEachIndexed { i,key ->
+            val value=get(key)
+            row(labels[i]+"\n"+(if(i==0)LocalDate.parse(value).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) else value.ifBlank{"Auswählen"})){
+                when(i){
+                    0->{
+                        val d=LocalDate.parse(value)
+                        DatePickerDialog(this,{_,y,m,day->set(key,LocalDate.of(y,m+1,day).toString())},d.year,d.monthValue-1,d.dayOfMonth).show()
+                    }
+                    1,3->{
+                        val input=EditText(this)
+                        input.setText(value)
+                        input.isSingleLine=true
+                        input.hint=labels[i]
+                        AlertDialog.Builder(this).setView(input).setPositiveButton("OK"){_,_->set(key,input.text.toString().trim())}.show()
+                        input.requestFocus()
+                    }
+                    else->{
+                        val t=runCatching{LocalTime.parse(value)}.getOrDefault(LocalTime.now())
+                        TimePickerDialog(this,{_,h,m->set(key,LocalTime.of(h,m).format(clock))},t.hour,t.minute,true).show()
+                    }
+                }
+            }
+            if(i==4 || i==6) row(labels[i]+" 24:00"){set(key,"24:00")}
+            if(i==4) row("Zeiten für Arbeit übernehmen"){
+                prefs.edit().putString("workStart",get("start")).putString("workEnd",get("end")).apply()
+                draw()
+            }
+        }
+        row("Speichern",0xFFBB2336.toInt()){
+            if(keys.any{get(it).isBlank()} || get("start")==get("end"))
+                Toast.makeText(this,"Orte und Zeiten prüfen",Toast.LENGTH_LONG).show()
+            else send()
+        }
+        scroll.post {scroll.scrollTo(0,pos)}
+    }
+    private fun send(){
+        val id=get("id",UUID.randomUUID().toString())
+        val attempt=System.currentTimeMillis()
+        val data=JSONObject()
+        keys.forEach{data.put(it,get(it))}
+        if(!prefs.edit().putString("id",id).putLong("attempt",attempt).putString("status","Bestätigung ausstehend").commit()) return
+        val req=PutDataMapRequest.create("/spesen/in/"+id)
+        req.dataMap.putString("entry",data.toString())
+        req.dataMap.putLong("attempt",attempt)
+        Wearable.getDataClient(this).putDataItem(req.asPutDataRequest().setUrgent()).addOnFailureListener{
+            if(get("id")==id && !get("status").startsWith("OK")) set("status","Übertragung fehlgeschlagen")
+        }
+    }
+}
