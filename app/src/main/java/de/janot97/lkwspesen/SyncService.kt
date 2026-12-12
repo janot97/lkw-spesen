@@ -22,9 +22,9 @@ object Ledger {
         val data = JSONObject(json).put("revision",rev+1)
         return prefs(c).edit().putString("data",data.toString()).commit()
     }
-    fun export(context: Context) = with(context) {
+    fun export(context: Context): Boolean = with(context) {
         val json = read(context)
-        if (json.isEmpty()) return@with
+        if (json.isEmpty()) return@with false
             try {
                 val prefs = getSharedPreferences("automatic_backup", Context.MODE_PRIVATE)
                 val fileName = "lkw-spesen-daten.json"
@@ -84,8 +84,10 @@ object Ledger {
                         try { contentResolver.delete(duplicate, null, null) } catch (_: Exception) { }
                     }
                 }
+                true
             } catch (e: Exception) {
                 android.util.Log.e("LkwSpesen", "Automatische JSON-Sicherung fehlgeschlagen", e)
+                false
                 
             }
     }
@@ -125,7 +127,7 @@ object Ledger {
         data.put("revision",data.getInt("revision")+1)
         val result="OK "+rate.toString().removeSuffix(".0")+" €"
         if(!prefs.edit().putString("data",data.toString()).putString(id,result).commit()) return "Speicherfehler"
-        export(c)
+        if (!export(c)) return result+" • JSON-Sicherung prüfen"
         return result
     }
 }

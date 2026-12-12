@@ -302,7 +302,9 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         @Synchronized
         fun saveBackup(json: String) = synchronized(Ledger) {
-            Ledger.export(this@MainActivity)
+            if (!Ledger.export(this@MainActivity)) runOnUiThread {
+                Toast.makeText(this@MainActivity,"JSON-Sicherung fehlgeschlagen",Toast.LENGTH_LONG).show()
+            }
         }
 
         @JavascriptInterface
