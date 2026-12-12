@@ -19,6 +19,16 @@ class SyncService: WearableListenerService(){
         for(e in events){
             if(e.type!=DataEvent.TYPE_CHANGED) continue
             val id=e.dataItem.uri.lastPathSegment ?: continue
+            if(id=="defaults"){
+                val defaults=DataMapItem.fromDataItem(e.dataItem).dataMap
+                val date=defaults.getString("date") ?: continue
+                val data=JSONObject().put("date",date)
+                    .put("startPlace",defaults.getString("place").orEmpty())
+                    .put("start",defaults.getString("start").orEmpty())
+                    .put("received",System.currentTimeMillis())
+                prefs.edit().putString("defaults",data.toString()).commit()
+                continue
+            }
             if(id!=prefs.getString("id","")) continue
             val map=DataMapItem.fromDataItem(e.dataItem).dataMap
             val result=map.getString("result") ?: continue
@@ -33,9 +43,23 @@ class SyncService: WearableListenerService(){
 
 class MainActivity: Activity(){
     private val prefs by lazy { getSharedPreferences("watch",0) }
-    private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key -> if(key=="status") draw() }
-    private fun get(key:String,default:String="")=prefs.getString(key,default)!!
-    private fun set(key:String,value:String){prefs.edit().putString(key,value).apply();draw()}
+    private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key -> if(key=="status" || key=="defaults") draw() }
+    private fun get(key:String,default:String=""):String {
+        if(!prefs.contains(key) && (key=="startPlace" || key=="start")){
+            val data=JSONObject(prefs.getString("defaults","{}")!!)
+            if(data.optString("date")==prefs.getString("date","")) return data.optString(key)
+        }
+        return prefs.getString(key,default)!!
+    }
+    private fun requestDefaults(){
+        val req=PutDataMapRequest.create("/spesen/in/request")
+        req.dataMap.putString("date",get("date",LocalDate.now().toString()))
+        req.dataMap.putLong("attempt",System.currentTimeMillis())
+        Wearable.getDataClient(this).putDataItem(req.asPutDataRequest().setUrgent()).addOnFailureListener {
+            Toast.makeText(this,"Handy-Abgleich fehlgeschlagen",Toast.LENGTH_SHORT).show()
+        }
+    }
+    private fun set(key:String,value:String){prefs.edit().putString(key,value).apply { if(key=="date")putBoolean("manualDate",true) }.apply();draw();if(key=="date")requestDefaults()}
     private val keys=listOf("date","startPlace","start","endPlace","end","workStart","workEnd")
     private val labels=listOf("Datum","Startort","Spesen ab","Endort","Spesen bis","Arbeit ab","Arbeit bis")
     private val clock=DateTimeFormatter.ofPattern("HH:mm",java.util.Locale.GERMANY)
@@ -46,7 +70,12 @@ class MainActivity: Activity(){
         setContentView(scroll)
         window.setBackgroundDrawableResource(android.R.color.black)
     }
-    override fun onStart(){super.onStart();prefs.registerOnSharedPreferenceChangeListener(listener);draw()}
+    override fun onStart(){super.onStart();prefs.registerOnSharedPreferenceChangeListener(listener)
+        if(get("status").isEmpty() && !prefs.contains("manualDate") && keys.drop(1).none{prefs.contains(it)}){
+            prefs.edit().putString("date",LocalDate.now().toString()).apply()
+        }
+        draw()
+        requestDefaults()}
     override fun onStop(){prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onStop()}
     private var remainder=0f
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
@@ -75,7 +104,7 @@ class MainActivity: Activity(){
             text=label
             gravity=Gravity.CENTER
             textSize=14f
-            setTextColor(0xFFA8CCFF.toInt())
+            setTextColor(0xFFFF626D.toInt())
         },-1,w/7)
         val input=EditText(this).apply {
             isSingleLine=true
@@ -111,7 +140,7 @@ class MainActivity: Activity(){
             gravity=Gravity.CENTER
             textSize=16f
             setTextColor(Color.WHITE)
-            background=GradientDrawable().apply { setColor(0xFF176D48.toInt());cornerRadius=w/9f }
+            background=GradientDrawable().apply { setColor(0xFFD92736.toInt());cornerRadius=w/9f }
             setOnClickListener{accept()}
         },w/2,w/5)
         dialog.setContentView(panel)
@@ -132,7 +161,7 @@ class MainActivity: Activity(){
         val w=resources.displayMetrics.widthPixels
         box.setPadding(w/9,w/5,w/9,w/4)
         scroll.addView(box)
-        fun row(label:String,color:Int=0xFF18283D.toInt(),action:(()->Unit)?=null){
+        fun row(label:String,color:Int=0xFF1C1C1E.toInt(),action:(()->Unit)?=null){
             val v=TextView(this)
             v.text=label
             v.textSize=15f
@@ -155,8 +184,10 @@ class MainActivity: Activity(){
                     val next=LocalDate.parse(get("date")).plusDays(1)
                     val place=get("endPlace")
                     val edit=prefs.edit().clear()
-                    if(carry) edit.putString("date",next.toString()).putString("start","00:00").putString("startPlace",place)
-                    edit.apply()
+                    edit.putString("date",next.toString()).putBoolean("manualDate",true)
+                    edit.putString("defaults",JSONObject().put("date",next.toString()).put("startPlace",place)
+                        .put("start",if(carry)"00:00" else "").toString()).apply()
+                    requestDefaults()
                 }else prefs.edit().remove("status").remove("id").apply()
                 draw()
             }
@@ -164,7 +195,7 @@ class MainActivity: Activity(){
             return
         }
         if(!prefs.contains("date")) prefs.edit().putString("date",LocalDate.now().toString()).apply()
-        row("LKW  •  SPESEN",Color.BLACK)
+        row("LKW  •  SPESEN",0xFFD92736.toInt())
         keys.forEachIndexed { i,key ->
             val value=get(key)
             row(labels[i]+"\n"+(if(i==0)LocalDate.parse(value).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) else value.ifBlank{"Auswählen"})){
@@ -180,13 +211,11 @@ class MainActivity: Activity(){
                     }
                 }
             }
-            if(i==4 || i==6) row(labels[i]+" 24:00"){set(key,"24:00")}
-            if(i==4) row("Zeiten für Arbeit übernehmen"){
-                prefs.edit().putString("workStart",get("start")).putString("workEnd",get("end")).apply()
-                draw()
-            }
+            if(i==4 || i==6) row(labels[i]+" 24:00",0xFF901C28.toInt()){set(key,"24:00")}
+
         }
-        row("Speichern",0xFFBB2336.toInt()){
+        row("Vom Handy aktualisieren"){requestDefaults()}
+        row("Speichern",0xFFD92736.toInt()){
             if(keys.any{get(it).isBlank()} || get("start")==get("end"))
                 Toast.makeText(this,"Orte und Zeiten prüfen",Toast.LENGTH_LONG).show()
             else send()
@@ -197,7 +226,9 @@ class MainActivity: Activity(){
         val id=get("id",UUID.randomUUID().toString())
         val attempt=System.currentTimeMillis()
         val data=JSONObject()
-        keys.forEach{data.put(it,get(it))}
+        val freeze=prefs.edit()
+        keys.forEach{data.put(it,get(it));freeze.putString(it,get(it))}
+        freeze.apply()
         if(!prefs.edit().putString("id",id).putLong("attempt",attempt).putString("status","Bestätigung ausstehend").commit()) return
         val req=PutDataMapRequest.create("/spesen/in/"+id)
         req.dataMap.putString("entry",data.toString())

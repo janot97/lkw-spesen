@@ -28,6 +28,8 @@ jobs:
           mkdir -p app/src/main/assets app/src/main/res/drawable-nodpi
           cp index.html app/src/main/assets/index.html
           base64 -d app-icon.png.b64 > app/src/main/res/drawable-nodpi/ic_launcher_image.png
+          mkdir -p wear/src/main/res/drawable-nodpi
+          cp app/src/main/res/drawable-nodpi/ic_launcher_image.png wear/src/main/res/drawable-nodpi/
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug :wear:assembleDebug --max-workers=2
       - name: Verify identical signing certificates

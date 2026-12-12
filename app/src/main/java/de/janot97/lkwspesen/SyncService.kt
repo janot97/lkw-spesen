@@ -20,7 +20,30 @@ object Ledger {
         val old = read(c)
         if ((if(old.isEmpty()) 0 else JSONObject(old).getInt("revision")) != rev) return false
         val data = JSONObject(json).put("revision",rev+1)
-        return prefs(c).edit().putString("data",data.toString()).commit()
+        val saved=prefs(c).edit().putString("data",data.toString()).commit()
+        if(saved) runCatching { publish(c) }
+        return saved
+    }
+
+    @Synchronized fun publish(c:Context,requested:String?=null):com.google.android.gms.tasks.Task<DataItem>? {
+        val raw=read(c)
+        if(raw.isBlank()) return null
+        val p=prefs(c)
+        if(requested!=null) p.edit().putString("requested",LocalDate.parse(requested).toString()).apply()
+        val date=LocalDate.parse(p.getString("requested",null) ?: LocalDate.now().toString())
+        val prior=date.minusDays(1).toString()
+        val rows=JSONObject(raw).getJSONArray("records")
+        var last:JSONObject?=null
+        for(i in 0 until rows.length()){
+            val row=rows.optJSONObject(i) ?: continue
+            if(row.optString("date")==prior && row.optLong("id") >= (last?.optLong("id") ?: Long.MIN_VALUE)) last=row
+        }
+        val req=PutDataMapRequest.create("/spesen/ack/defaults")
+        req.dataMap.putString("date",date.toString())
+        req.dataMap.putString("place",last?.optString("endPlace").orEmpty().take(100))
+        req.dataMap.putString("start",if(last?.optString("end")=="24:00") "00:00" else "")
+        if(requested!=null) req.dataMap.putLong("response",System.currentTimeMillis())
+        return Wearable.getDataClient(c.applicationContext).putDataItem(req.asPutDataRequest().setUrgent())
     }
     fun export(context: Context): Boolean = with(context) {
         val json = read(context)
@@ -127,6 +150,7 @@ object Ledger {
         data.put("revision",data.getInt("revision")+1)
         val result="OK "+rate.toString().removeSuffix(".0")+" €"
         if(!prefs.edit().putString("data",data.toString()).putString(id,result).commit()) return "Speicherfehler"
+        runCatching { publish(c) }
         if (!export(c)) return result+" • JSON-Sicherung prüfen"
         return result
     }
@@ -136,6 +160,13 @@ class SyncService: WearableListenerService() {
     override fun onDataChanged(events:DataEventBuffer) {
         for(e in events) {
             val id=e.dataItem.uri.lastPathSegment ?: continue
+            if(id=="request" && e.type==DataEvent.TYPE_CHANGED){
+                runCatching {
+                    val date=DataMapItem.fromDataItem(e.dataItem).dataMap.getString("date")!!
+                    Ledger.publish(this,date)?.let { Tasks.await(it,8,TimeUnit.SECONDS) }
+                }
+                continue
+            }
             if(!id.matches(Regex("[a-f0-9-]{36}"))) continue
             val client=Wearable.getDataClient(this)
             if(e.type==DataEvent.TYPE_DELETED) {

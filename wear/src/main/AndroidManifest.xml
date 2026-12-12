@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.hardware.type.watch"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <application android:label="Lkw Spesen" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+    <application android:icon="@drawable/ic_launcher_image" android:roundIcon="@drawable/ic_launcher_image" android:label="Lkw Spesen" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false"/>
         <service android:name=".SyncService" android:exported="true">
             <intent-filter>
