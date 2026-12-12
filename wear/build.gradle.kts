@@ -9,8 +9,8 @@ android {
         applicationId = "de.janot97.lkwspesen"
         minSdk = 29
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.7.5"
+        versionCode = 18
+        versionName = "1.7.6"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

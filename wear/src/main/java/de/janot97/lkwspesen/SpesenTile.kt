@@ -18,7 +18,7 @@ import java.util.Locale
 
 class SpesenTile: TileService() {
     override fun onTileResourcesRequest(requestParams:RequestBuilders.ResourcesRequest):ListenableFuture<ResourceBuilders.Resources> =
-        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("2").build())
+        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("3").build())
 
     override fun onTileRequest(requestParams:RequestBuilders.TileRequest):ListenableFuture<TileBuilders.Tile>{
         val today=LocalDate.now()
@@ -31,6 +31,7 @@ class SpesenTile: TileService() {
             .maxByOrNull{ it.optLong("received") } ?: JSONObject()
         val ready=data.optString("date").take(7)==month && data.has("minutes") && data.has("expenses")
         val now=System.currentTimeMillis()
+        runCatching {
         if(!ready){
             val app=applicationContext
             Wearable.getDataClient(app).getDataItems(android.net.Uri.parse("wear://*/spesen/ack/defaults"))
@@ -40,15 +41,15 @@ class SpesenTile: TileService() {
                             val map=com.google.android.gms.wearable.DataMapItem.fromDataItem(item).dataMap
                             val date=map.getString("date") ?: continue
                             if(date.take(7)!=month || !map.containsKey("minutes") || !map.containsKey("expenses")) continue
-                            val previous=JSONObject(cache.getString("month","{}") ?: "{}")
+                            val previous=readObject(cache.getString("month",null))
                             if(previous.optLong("received")>=now) break
                             val snapshot=JSONObject().put("date",date).put("minutes",map.getDouble("minutes"))
                                 .put("expenses",map.getDouble("expenses")).put("received",now)
                             cache.edit().putString("month",snapshot.toString()).apply()
-                            TileService.getUpdater(app).requestUpdate(SpesenTile::class.java)
+                            requestTileRefresh(app)
                             break
                         }
-                    } finally { items.release() }
+                    } catch(e:Exception){android.util.Log.w("Spesen","Totals unavailable",e)} finally { items.release() }
                 }
         }
         if(now-cache.getLong("requested",0)>60000L && (!ready || now-data.optLong("received")>900000L)){
@@ -58,6 +59,7 @@ class SpesenTile: TileService() {
             req.dataMap.putLong("attempt",now)
             Wearable.getDataClient(this).putDataItem(req.asPutDataRequest().setUrgent())
         }
+        }.onFailure { android.util.Log.w("Spesen","Request failed",it) }
         val de=Locale.GERMANY
         val title=today.format(DateTimeFormatter.ofPattern("MMMM yyyy",de))
         val hours=if(ready) String.format(de,"%,.2f Std.",data.getDouble("minutes")/60.0) else "– Std."
@@ -93,7 +95,7 @@ class SpesenTile: TileService() {
                 .setColor(argb(0xFF000000.toInt())).build()).build()).addContent(content).build()
         val layout=LayoutElementBuilders.Layout.Builder().setRoot(root).build()
         val timeline=TimelineBuilders.Timeline.Builder().addTimelineEntry(TimelineBuilders.TimelineEntry.Builder().setLayout(layout).build()).build()
-        return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion("2")
+        return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion("3")
             .setFreshnessIntervalMillis(1800000L).setTileTimeline(timeline).build())
     }
 }

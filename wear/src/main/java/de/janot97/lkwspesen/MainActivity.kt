@@ -13,6 +13,17 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import org.json.JSONObject
 
+internal fun readObject(raw:String?):JSONObject =
+    runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
+
+internal fun requestTileRefresh(context:Context){
+    val app=context.applicationContext
+    Handler(Looper.getMainLooper()).post {
+        runCatching { androidx.wear.tiles.TileService.getUpdater(app).requestUpdate(SpesenTile::class.java) }
+            .onFailure { android.util.Log.w("Spesen","Tile update failed",it) }
+    }
+}
+
 class SyncService: WearableListenerService(){
     override fun onDataChanged(events:DataEventBuffer){
         val prefs=getSharedPreferences("watch",0)
@@ -32,7 +43,7 @@ class SyncService: WearableListenerService(){
                 }
                 if(date.take(7)==YearMonth.now().toString() && data.has("minutes")){
                     getSharedPreferences("tile",0).edit().putString("month",data.toString()).apply()
-                    androidx.wear.tiles.TileService.getUpdater(this).requestUpdate(SpesenTile::class.java)
+                    requestTileRefresh(this)
                 }
                 if(date==prefs.getString("date",date)) prefs.edit().putString("defaults",data.toString()).commit()
                 continue
@@ -56,12 +67,31 @@ open class MainActivity: Activity(){
     private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key -> if(key=="status" || key=="defaults") draw() }
     private fun get(key:String,default:String=""):String {
         if(!prefs.contains(key) && (key=="startPlace" || key=="start")){
-            val data=JSONObject(prefs.getString("defaults","{}")!!)
+            val data=readObject(prefs.getString("defaults","{}"))
             if(data.optString("date")==prefs.getString("date","")) return data.optString(key)
         }
         return prefs.getString(key,default)!!
     }
+    private fun errorHint(label:String,err:Throwable){
+        android.util.Log.e("Spesen",label,err)
+        val frame=err.stackTrace.firstOrNull{it.className.startsWith(packageName)}
+        val detail=label+" · "+err.javaClass.simpleName+" · "+(frame?.lineNumber ?: 0)
+        if(label=="Anzeige"){
+            val message=TextView(this)
+            message.text=detail
+            message.gravity=Gravity.CENTER
+            message.setPadding(60,40,60,40)
+            message.setTextColor(Color.WHITE)
+            scroll.removeAllViews()
+            scroll.addView(message)
+        } else Toast.makeText(this,detail,Toast.LENGTH_LONG).show()
+    }
     private fun requestDefaults(){
+        scroll.post {
+            if(!isFinishing && !isDestroyed) runCatching { fetchDefaults() }.onFailure { errorHint("Abgleich",it) }
+        }
+    }
+    private fun fetchDefaults(){
         val req=PutDataMapRequest.create("/spesen/in/request")
         req.dataMap.putString("date",get("date",LocalDate.now().toString()))
         req.dataMap.putLong("attempt",System.currentTimeMillis())
@@ -76,6 +106,9 @@ open class MainActivity: Activity(){
     private lateinit var scroll:ScrollView
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
+        if(runCatching { LocalDate.parse(prefs.getString("date",null)) }.isFailure){
+            prefs.edit().putString("date",LocalDate.now().toString()).apply()
+        }
         if(state==null && this is TileEntryActivity && get("status").startsWith("OK")){
             val today=LocalDate.now()
             val next=LocalDate.parse(get("date")).plusDays(1)
@@ -181,6 +214,9 @@ open class MainActivity: Activity(){
         },180)
     }
     private fun draw(){
+        runCatching { renderForm() }.onFailure { errorHint("Anzeige",it) }
+    }
+    private fun renderForm(){
         val pos=scroll.scrollY
         scroll.removeAllViews()
         val box=LinearLayout(this)
@@ -202,11 +238,13 @@ open class MainActivity: Activity(){
         fun totals(){
             val date=LocalDate.parse(get("date",LocalDate.now().toString()))
             val locale=java.util.Locale.GERMANY
-            val data=JSONObject(get("defaults","{}"))
+            val data=listOf(readObject(get("defaults","{}")),readObject(getSharedPreferences("tile",0).getString("month",null)))
+                .filter{it.optString("date").take(7)==date.toString().take(7) && it.has("minutes") && it.has("expenses")}
+                .maxByOrNull{it.optLong("received")} ?: JSONObject()
             val ready=data.optString("date").take(7)==date.toString().take(7) && data.has("minutes") && data.has("expenses")
             val title=date.format(DateTimeFormatter.ofPattern("MMMM yyyy",locale))
-            val hours=if(ready) String.format(locale,"%,.2f Std.",data.getDouble("minutes")/60.0) else "–"
-            val amount=if(ready) String.format(locale,"%,.2f €",data.getDouble("expenses")) else "–"
+            val hours=if(ready) String.format(locale,"%,.2f Std.",data.optDouble("minutes",0.0)/60.0) else "–"
+            val amount=if(ready) String.format(locale,"%,.2f €",data.optDouble("expenses",0.0)) else "–"
             row(title,0xFF901C28.toInt())
             row("Gesamtstunden\n"+hours)
             row("Gesamtspesen\n"+amount)

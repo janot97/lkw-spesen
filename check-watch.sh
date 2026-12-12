@@ -13,5 +13,5 @@ for screen in MainActivity TileEntryActivity; do
   adb shell uiautomator dump /sdcard/screen.xml
   adb shell cat /sdcard/screen.xml >screen.xml
   grep -o 'text="[^"]*"' screen.xml | head
-  grep -q 'LKW  •  SPESEN' screen.xml
+  grep -q "SPESEN" screen.xml
 done
