@@ -1,0 +1,4 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/spesen_icon_base" />
+    <foreground android:drawable="@drawable/spesen_icon_layer" />
+</adaptive-icon>
