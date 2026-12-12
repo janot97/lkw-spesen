@@ -211,7 +211,7 @@ class MainActivity: Activity(){
                     }
                 }
             }
-            if(i==4 || i==6) row(labels[i]+" 24:00",0xFF901C28.toInt()){set(key,"24:00")}
+            if(i==4) row(labels[i]+" 24:00",0xFF901C28.toInt()){set(key,"24:00")}
 
         }
         row("Vom Handy aktualisieren"){requestDefaults()}
