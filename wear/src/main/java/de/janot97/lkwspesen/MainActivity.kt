@@ -42,12 +42,88 @@ class MainActivity: Activity(){
     private lateinit var scroll:ScrollView
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
-        scroll=ScrollView(this)
+        scroll=ScrollView(this).apply { isFocusableInTouchMode=true; requestFocus() }
         setContentView(scroll)
         window.setBackgroundDrawableResource(android.R.color.black)
     }
     override fun onStart(){super.onStart();prefs.registerOnSharedPreferenceChangeListener(listener);draw()}
     override fun onStop(){prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onStop()}
+    private var remainder=0f
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if(event.actionMasked==MotionEvent.ACTION_SCROLL &&
+            event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)){
+            val factor=ViewConfiguration.get(this).scaledVerticalScrollFactor
+            remainder-=event.getAxisValue(MotionEvent.AXIS_SCROLL)*factor
+            val pixels=remainder.toInt()
+            remainder-=pixels.toFloat()
+            scroll.scrollBy(0,pixels)
+            return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    private fun editPlace(key:String,label:String,value:String){
+        val dialog=Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        val w=resources.displayMetrics.widthPixels
+        val panel=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            gravity=Gravity.CENTER
+            setPadding(w/7,0,w/7,0)
+            setBackgroundColor(Color.BLACK)
+        }
+        panel.addView(TextView(this).apply{
+            text=label
+            gravity=Gravity.CENTER
+            textSize=14f
+            setTextColor(0xFFA8CCFF.toInt())
+        },-1,w/7)
+        val input=EditText(this).apply {
+            isSingleLine=true
+            gravity=Gravity.CENTER
+            textSize=16f
+            setTextColor(Color.WHITE)
+            hint="Ort eingeben"
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            filters=arrayOf(android.text.InputFilter.LengthFilter(100))
+            setText(value)
+            setSelection(text.length)
+        }
+        panel.addView(input,-1,w/4)
+        fun accept(){
+            val place=input.text.toString().trim()
+            if(place.isBlank() || '<' in place || '>' in place){
+                input.error="Ort prüfen"
+                return
+            }
+            dialog.dismiss()
+            set(key,place)
+        }
+        input.setOnEditorActionListener { _,action,event ->
+            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                (event?.keyCode==KeyEvent.KEYCODE_ENTER && event.action==KeyEvent.ACTION_UP)){
+                accept()
+                true
+            }else false
+        }
+        panel.addView(TextView(this).apply {
+            text="OK"
+            gravity=Gravity.CENTER
+            textSize=16f
+            setTextColor(Color.WHITE)
+            background=GradientDrawable().apply { setColor(0xFF176D48.toInt());cornerRadius=w/9f }
+            setOnClickListener{accept()}
+        },w/2,w/5)
+        dialog.setContentView(panel)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
+        dialog.show()
+        dialog.window?.setLayout(-1,-1)
+        input.requestFocus()
+        input.postDelayed({
+            if(dialog.isShowing) (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        },180)
+    }
     private fun draw(){
         val pos=scroll.scrollY
         scroll.removeAllViews()
@@ -97,14 +173,7 @@ class MainActivity: Activity(){
                         val d=LocalDate.parse(value)
                         DatePickerDialog(this,{_,y,m,day->set(key,LocalDate.of(y,m+1,day).toString())},d.year,d.monthValue-1,d.dayOfMonth).show()
                     }
-                    1,3->{
-                        val input=EditText(this)
-                        input.setText(value)
-                        input.isSingleLine=true
-                        input.hint=labels[i]
-                        AlertDialog.Builder(this).setView(input).setPositiveButton("OK"){_,_->set(key,input.text.toString().trim())}.show()
-                        input.requestFocus()
-                    }
+                    1,3->editPlace(key,labels[i],value)
                     else->{
                         val t=runCatching{LocalTime.parse(value)}.getOrDefault(LocalTime.now())
                         TimePickerDialog(this,{_,h,m->set(key,LocalTime.of(h,m).format(clock))},t.hour,t.minute,true).show()
