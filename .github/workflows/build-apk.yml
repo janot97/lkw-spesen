@@ -28,10 +28,6 @@ jobs:
           mkdir -p app/src/main/assets app/src/main/res/drawable-nodpi
           cp index.html app/src/main/assets/index.html
           base64 -d app-icon.png.b64 > app/src/main/res/drawable-nodpi/ic_launcher_image.png
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: wear-pair-debug-v1
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug :wear:assembleDebug --max-workers=2
       - name: Verify identical signing certificates
@@ -41,6 +37,12 @@ jobs:
             "$verifier" verify --print-certs "$module/build/outputs/apk/debug/$module-debug.apk" | grep 'certificate SHA-256 digest' > "$module.cert"
           done
           diff app.cert wear.cert
+          cp "$(dirname "$verifier")/lib/apksigner.jar" apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-signing-tool
+          path: apksigner.jar
+          retention-days: 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
