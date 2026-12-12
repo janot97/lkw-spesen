@@ -33,13 +33,22 @@ object Ledger {
         val date=LocalDate.parse(p.getString("requested",null) ?: LocalDate.now().toString())
         val prior=date.minusDays(1).toString()
         val rows=JSONObject(raw).getJSONArray("records")
+        val month=date.toString().take(7)
+        var minutes=0.0
+        var expenses=0.0
         var last:JSONObject?=null
         for(i in 0 until rows.length()){
             val row=rows.optJSONObject(i) ?: continue
+            if(row.optString("date").startsWith(month)){
+                minutes+=row.optDouble("work",0.0)+60.0*row.optDouble("absenceHours",0.0)
+                expenses+=row.optDouble("rate",0.0)
+            }
             if(row.optString("date")==prior && row.optLong("id") >= (last?.optLong("id") ?: Long.MIN_VALUE)) last=row
         }
         val req=PutDataMapRequest.create("/spesen/ack/defaults")
         req.dataMap.putString("date",date.toString())
+        req.dataMap.putDouble("minutes",minutes)
+        req.dataMap.putDouble("expenses",expenses)
         req.dataMap.putString("place",last?.optString("endPlace").orEmpty().take(100))
         req.dataMap.putString("start",if(last?.optString("end")=="24:00") "00:00" else "")
         if(requested!=null) req.dataMap.putLong("response",System.currentTimeMillis())

@@ -26,6 +26,10 @@ class SyncService: WearableListenerService(){
                     .put("startPlace",defaults.getString("place").orEmpty())
                     .put("start",defaults.getString("start").orEmpty())
                     .put("received",System.currentTimeMillis())
+                if(defaults.containsKey("minutes") && defaults.containsKey("expenses")){
+                    data.put("minutes",defaults.getDouble("minutes"))
+                    data.put("expenses",defaults.getDouble("expenses"))
+                }
                 prefs.edit().putString("defaults",data.toString()).commit()
                 continue
             }
@@ -172,6 +176,18 @@ class MainActivity: Activity(){
             if(action!=null) v.setOnClickListener{action()}
             box.addView(v,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=w/55})
         }
+        fun totals(){
+            val date=LocalDate.parse(get("date",LocalDate.now().toString()))
+            val locale=java.util.Locale.GERMANY
+            val data=JSONObject(get("defaults","{}"))
+            val ready=data.optString("date").take(7)==date.toString().take(7) && data.has("minutes") && data.has("expenses")
+            val title=date.format(DateTimeFormatter.ofPattern("MMMM yyyy",locale))
+            val hours=if(ready) String.format(locale,"%,.2f Std.",data.getDouble("minutes")/60.0) else "–"
+            val amount=if(ready) String.format(locale,"%,.2f €",data.getDouble("expenses")) else "–"
+            row(title,0xFF901C28.toInt())
+            row("Gesamtstunden\n"+hours)
+            row("Gesamtspesen\n"+amount)
+        }
         val status=get("status")
         if(status.isNotEmpty()){
             val ok=status.startsWith("OK")
@@ -191,6 +207,7 @@ class MainActivity: Activity(){
                 }else prefs.edit().remove("status").remove("id").apply()
                 draw()
             }
+            totals()
             scroll.scrollTo(0,0)
             return
         }
@@ -219,6 +236,7 @@ class MainActivity: Activity(){
                 Toast.makeText(this,"Orte und Zeiten prüfen",Toast.LENGTH_LONG).show()
             else send()
         }
+        totals()
         scroll.post {scroll.scrollTo(0,pos)}
     }
     private fun send(){
