@@ -18,16 +18,39 @@ import java.util.Locale
 
 class SpesenTile: TileService() {
     override fun onTileResourcesRequest(requestParams:RequestBuilders.ResourcesRequest):ListenableFuture<ResourceBuilders.Resources> =
-        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
+        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("2").build())
 
     override fun onTileRequest(requestParams:RequestBuilders.TileRequest):ListenableFuture<TileBuilders.Tile>{
         val today=LocalDate.now()
         val month=today.toString().take(7)
         val cache=getSharedPreferences("tile",0)
         val old=getSharedPreferences("watch",0).getString("defaults","{}")
-        val data=JSONObject(cache.getString("month",old) ?: "{}")
+        val data=listOf(cache.getString("month",null),old).mapNotNull{raw->
+            raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+        }.filter{ it.optString("date").take(7)==month && it.has("minutes") && it.has("expenses") }
+            .maxByOrNull{ it.optLong("received") } ?: JSONObject()
         val ready=data.optString("date").take(7)==month && data.has("minutes") && data.has("expenses")
         val now=System.currentTimeMillis()
+        if(!ready){
+            val app=applicationContext
+            Wearable.getDataClient(app).getDataItems(android.net.Uri.parse("wear://*/spesen/ack/defaults"))
+                .addOnSuccessListener { items ->
+                    try {
+                        for(item in items){
+                            val map=com.google.android.gms.wearable.DataMapItem.fromDataItem(item).dataMap
+                            val date=map.getString("date") ?: continue
+                            if(date.take(7)!=month || !map.containsKey("minutes") || !map.containsKey("expenses")) continue
+                            val previous=JSONObject(cache.getString("month","{}") ?: "{}")
+                            if(previous.optLong("received")>=now) break
+                            val snapshot=JSONObject().put("date",date).put("minutes",map.getDouble("minutes"))
+                                .put("expenses",map.getDouble("expenses")).put("received",now)
+                            cache.edit().putString("month",snapshot.toString()).apply()
+                            TileService.getUpdater(app).requestUpdate(SpesenTile::class.java)
+                            break
+                        }
+                    } finally { items.release() }
+                }
+        }
         if(now-cache.getLong("requested",0)>60000L && (!ready || now-data.optLong("received")>900000L)){
             cache.edit().putLong("requested",now).apply()
             val req=PutDataMapRequest.create("/spesen/in/request")
@@ -44,28 +67,33 @@ class SpesenTile: TileService() {
             .setText(value).setFontStyle(LayoutElementBuilders.FontStyle.Builder()
                 .setSize(sp(size*scale)).setColor(argb(color)).setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD).build()).build()
         fun gap(height:Float)=LayoutElementBuilders.Spacer.Builder().setHeight(dp(height*scale)).build()
-        val target=ActionBuilders.AndroidActivity.Builder().setPackageName(packageName)
-            .setClassName(MainActivity::class.java.name)
-            .addKeyToExtraMapping("source",ActionBuilders.AndroidStringExtra.Builder().setValue("tile").build()).build()
-        val click=ModifiersBuilders.Clickable.Builder().setId("entry")
-            .setOnClick(ActionBuilders.LaunchAction.Builder().setAndroidActivity(target).build()).build()
+        fun launch(id:String,activity:Class<*>):ModifiersBuilders.Clickable {
+            val target=ActionBuilders.AndroidActivity.Builder().setPackageName(applicationContext.packageName)
+                .setClassName(activity.name).build()
+            return ModifiersBuilders.Clickable.Builder().setId(id)
+                .setOnClick(ActionBuilders.LaunchAction.Builder().setAndroidActivity(target).build()).build()
+        }
+        val click=launch("new_entry",TileEntryActivity::class.java)
         val white=0xFFFFFFFF.toInt()
-        val button=LayoutElementBuilders.Box.Builder().setWidth(dp(132f*scale)).setHeight(dp(38f*scale))
+        val button=LayoutElementBuilders.Box.Builder().setWidth(dp(132f*scale)).setHeight(dp(48f))
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(click)
                 .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(0xFFCA2033.toInt()))
                     .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(22f)).build()).build()).build())
             .addContent(text("Eintrag erstellen",13f,white)).build()
         val content=LayoutElementBuilders.Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .addContent(text(title,12f,0xFFFF6875.toInt())).addContent(gap(5f))
-            .addContent(text(hours,19f,white)).addContent(text(money,22f,white))
-            .addContent(gap(9f)).addContent(button).build()
+            .addContent(LayoutElementBuilders.Column.Builder()
+                .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(launch("open_app",MainActivity::class.java)).build())
+                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                .addContent(text(title,12f,0xFFFF6875.toInt())).addContent(gap(3f))
+                .addContent(text(hours,19f,white)).addContent(text(money,22f,white)).build())
+            .addContent(gap(5f)).addContent(button).build()
         val root=LayoutElementBuilders.Box.Builder().setWidth(DimensionBuilders.expand()).setHeight(DimensionBuilders.expand())
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setBackground(ModifiersBuilders.Background.Builder()
                 .setColor(argb(0xFF000000.toInt())).build()).build()).addContent(content).build()
         val layout=LayoutElementBuilders.Layout.Builder().setRoot(root).build()
         val timeline=TimelineBuilders.Timeline.Builder().addTimelineEntry(TimelineBuilders.TimelineEntry.Builder().setLayout(layout).build()).build()
-        return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion("1")
+        return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion("2")
             .setFreshnessIntervalMillis(1800000L).setTileTimeline(timeline).build())
     }
 }

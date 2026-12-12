@@ -17,6 +17,7 @@
             </intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_launcher_image"/>
         </service>
+        <activity android:name=".TileEntryActivity" android:exported="true" android:launchMode="singleTop" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

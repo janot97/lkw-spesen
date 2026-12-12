@@ -49,7 +49,9 @@ class SyncService: WearableListenerService(){
     }
 }
 
-class MainActivity: Activity(){
+class TileEntryActivity : MainActivity()
+
+open class MainActivity: Activity(){
     private val prefs by lazy { getSharedPreferences("watch",0) }
     private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key -> if(key=="status" || key=="defaults") draw() }
     private fun get(key:String,default:String=""):String {
@@ -74,7 +76,7 @@ class MainActivity: Activity(){
     private lateinit var scroll:ScrollView
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
-        if(state==null && intent.getStringExtra("source")=="tile" && get("status").startsWith("OK")){
+        if(state==null && this is TileEntryActivity && get("status").startsWith("OK")){
             val today=LocalDate.now()
             val next=LocalDate.parse(get("date")).plusDays(1)
             val edit=prefs.edit().clear()
@@ -88,6 +90,12 @@ class MainActivity: Activity(){
         scroll=ScrollView(this).apply { isFocusableInTouchMode=true; requestFocus() }
         setContentView(scroll)
         window.setBackgroundDrawableResource(android.R.color.black)
+    }
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent)
+        setIntent(intent)
+        scroll.scrollTo(0,0)
+        requestDefaults()
     }
     override fun onStart(){super.onStart();prefs.registerOnSharedPreferenceChangeListener(listener)
         if(get("status").isEmpty() && !prefs.contains("manualDate") && keys.drop(1).none{prefs.contains(it)}){
