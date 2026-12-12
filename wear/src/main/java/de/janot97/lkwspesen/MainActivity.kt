@@ -214,7 +214,6 @@ class MainActivity: Activity(){
             if(i==4) row(labels[i]+" 24:00",0xFF901C28.toInt()){set(key,"24:00")}
 
         }
-        row("Vom Handy aktualisieren"){requestDefaults()}
         row("Speichern",0xFFD92736.toInt()){
             if(keys.any{get(it).isBlank()} || get("start")==get("end"))
                 Toast.makeText(this,"Orte und Zeiten prüfen",Toast.LENGTH_LONG).show()
