@@ -30,7 +30,11 @@ class SyncService: WearableListenerService(){
                     data.put("minutes",defaults.getDouble("minutes"))
                     data.put("expenses",defaults.getDouble("expenses"))
                 }
-                prefs.edit().putString("defaults",data.toString()).commit()
+                if(date.take(7)==YearMonth.now().toString() && data.has("minutes")){
+                    getSharedPreferences("tile",0).edit().putString("month",data.toString()).apply()
+                    androidx.wear.tiles.TileService.getUpdater(this).requestUpdate(SpesenTile::class.java)
+                }
+                if(date==prefs.getString("date",date)) prefs.edit().putString("defaults",data.toString()).commit()
                 continue
             }
             if(id!=prefs.getString("id","")) continue
@@ -70,6 +74,17 @@ class MainActivity: Activity(){
     private lateinit var scroll:ScrollView
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
+        if(state==null && intent.getStringExtra("source")=="tile" && get("status").startsWith("OK")){
+            val today=LocalDate.now()
+            val next=LocalDate.parse(get("date")).plusDays(1)
+            val edit=prefs.edit().clear()
+            if(next>=today){
+                edit.putString("date",next.toString()).putBoolean("manualDate",true)
+                edit.putString("defaults",JSONObject().put("date",next.toString())
+                    .put("startPlace",get("endPlace")).put("start",if(get("end")=="24:00")"00:00" else "").toString())
+            }
+            edit.apply()
+        }
         scroll=ScrollView(this).apply { isFocusableInTouchMode=true; requestFocus() }
         setContentView(scroll)
         window.setBackgroundDrawableResource(android.R.color.black)
