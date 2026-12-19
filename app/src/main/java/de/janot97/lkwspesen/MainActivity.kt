@@ -158,9 +158,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::webView.isInitialized) {
-            webView.postDelayed({
-                webView.evaluateJavascript("document.body.classList.remove('printing'); if(window.refreshDefaultEntryDate) window.refreshDefaultEntryDate();", null)
-            }, 500)
+            val today = java.time.LocalDate.now().toString()
+            webView.evaluateJavascript("if(document.body) document.body.classList.remove('printing'); if(window.refreshDefaultEntryDate) window.refreshDefaultEntryDate('$today');", null)
         }
     }
 
